@@ -1,0 +1,653 @@
+#!/usr/bin/env python
+
+import numpy as np
+import os, sys
+from glob import glob
+import pandas as pd
+import datetime
+import scipy.stats as st
+from matplotlib import pyplot as plt
+import matplotlib.gridspec as gridspec
+
+sys.path.append('../../lib')
+import read_ncdiag as rlib
+import general_lib as glib
+
+def mean_confidence_interval(data, confidence=0.95):
+    a = 1.0 * np.array(data)
+    n = len(a)
+    m, se = np.nanmean(a), st.sem(a,nan_policy='omit')
+    h = se[0] * st.t.ppf((1 + confidence) / 2., n-1)
+
+    return np.array([m, h])
+
+def compute_stdnorm_meanbias(dfin,chmap):
+    """ compute normalized standard deviation """
+
+    pdlist=[]
+    """ mean count """
+    clist=[]
+    for exp in exps:
+        clist.append(f'count_{exp}')
+    tmp = dfin[clist].groupby(level=['region','channel']).mean()
+    chidx = tmp.index.get_level_values('channel').values
+    vars={}
+    vars['region'] = np.array(tmp.index.get_level_values('region').values)
+    vars['channel'] = np.array([chmap[i] for i in chidx])
+    vars[f'count'] = np.array([x for x in tmp[f'count_{exps[0]}'].values])
+    expcount = pd.DataFrame(vars).set_index(['region','channel'])
+    pdlist.append(expcount)
+
+    """ mean bias """
+    blist=[]
+    for exp in exps:
+        blist.append(f'bias_{exp}')
+    tmp = dfin[blist].groupby(level=['region','channel']).mean()
+    vars={}
+    vars['region'] = np.array(tmp.index.get_level_values('region').values)
+    vars['channel'] = np.array([chmap[i] for i in chidx])
+    for exp in exps:
+        vars[f'bias_{exp}'] = np.array([x for x in tmp[f'bias_{exp}'].values])
+    expbias = pd.DataFrame(vars).set_index(['region','channel'])
+    pdlist.append(expbias)
+
+    """ normalized std """
+    cntldf = dfin[[f'std_{exps[0]}']].rename(columns={f'std_{exps[0]}': 'std'})
+    cyclist = cntldf.index.get_level_values('cycle').unique().values.tolist()
+    ncyc = len(cyclist)
+    for exp in exps[1:]:
+        expdf = dfin[[f'std_{exp}']].rename(columns={f'std_{exp}': 'std'})
+        normdf = expdf.div(cntldf,axis=1,level=['cycle','region','channel'])
+        vars={}
+        if ncyc >= 12:
+            tmp = normdf.groupby(level=['region','channel']).apply(mean_confidence_interval).reset_index(name=exp)
+            vars['region'] = tmp['region'].values
+            vars['channel'] = np.array([chmap[i] for i in tmp['channel'].values])
+            stats = tmp[f'{exp}'].values
+            vars[f'meanstd_{exp}'] = 100. * np.array([x[0] for x in stats])
+            vars[f'ci_{exp}'] = 100. * np.array([x[1] for x in stats])
+            mean_exp = pd.DataFrame(vars).set_index(['region','channel'])
+        else:
+            tmp = normdf.groupby(level=['region','channel']).mean().rename(columns={'std': f'{exp}'})
+            vars['region'] = np.array(tmp.index.get_level_values('region').values)
+            vars['channel'] = np.array([chmap[i] for i in chidx])
+            vars[f'meanstd_{exp}'] = 100. * np.array([x for x in tmp[f'{exp}'].values])
+            mean_exp = pd.DataFrame(vars).set_index(['region','channel'])
+        pdlist.append(mean_exp)
+
+    dfout = pd.concat(pdlist, axis=1)
+
+    return dfout
+
+def plot_omf_bias(dfin,region,instrlist):
+    """ plot omf bias """
+    nax = len(instruments)
+    if nax <= 3:
+        fig = plt.figure(figsize=(10,8))
+        gs = gridspec.GridSpec(1,nax)
+    elif nax == 4:
+        fig = plt.figure(figsize=(10,10))
+        gs = gridspec.GridSpec(2,2)
+    else:
+        mrow=int((nax+1)/2)
+        fig = plt.figure(figsize=(10,12))
+        gs = gridspec.GridSpec(mrow,2)
+
+    tinstrs = []
+    dfinstrlist=list(set(dfin.index.get_level_values('instrument').values))
+    for instr in instrlist:
+        if instr in dfinstrlist:
+            tinstrs.append(instr)
+
+    biascols = [col for col in dfin.columns if 'bias' in col]
+    lc = mc[0] if len(exps) == 1 else mc[:len(exps)]
+    biasnmmap={}
+    for e, exp in enumerate(exps):
+        biasnmmap[f'bias_{exp}'] = f'{exp}'
+
+    for i, instr in enumerate(tinstrs):
+        df = dfin.loc[instr][biascols].rename(columns=biasnmmap)
+        ax = plt.subplot(gs[i])
+        if i != 0:
+            df.plot(ax=ax,kind='barh',width=0.9,sort_columns=True,color=lc,alpha=alpha,
+                    fontsize=12,edgecolor='k',linewidth=0.0,legend=False)
+        else:
+            df.plot(ax=ax,kind='barh',width=0.9,sort_columns=True,color=lc,alpha=alpha,
+                    fontsize=12,edgecolor='k',linewidth=0.0)
+        yindex=df.index.values.tolist()
+        if instr == 'airs' or instr == 'cris' or instr == 'iasi':
+            wnidx= [wvnummap[instr][i] for i in yindex]
+            y2index=[]
+            for ch, wn in zip(yindex,wnidx):
+                y2index.append(f'{ch}, {wn}')
+            yindex = y2index
+
+        a = np.arange(len(yindex))
+        if instr== 'airs' or 'cris' in instr:
+            ax.yaxis.set_ticks(a[::5])
+            ax.yaxis.set_ticklabels(yindex[::5])
+        elif instr == 'iasi':
+            ax.yaxis.set_ticks(a[::10])
+            ax.yaxis.set_ticklabels(yindex[::10])
+        else:
+            ax.yaxis.set_ticks(a)
+            ax.yaxis.set_ticklabels(yindex)
+        ax.yaxis.set_tick_params(labelsize=8)
+        ax.xaxis.set_tick_params(labelsize=8)
+
+        ax.text(0.05, 1.01, pannellabel[i],
+                verticalalignment='bottom', horizontalalignment='center',
+                transform=ax.transAxes,
+                color='black', fontsize=12)
+
+        if i == 0:
+            plt.legend(loc=0,numpoints=1,frameon=False,fontsize='small')
+        plt.xlabel('O-F Bias (K)')
+        if instr == 'cris' or instr == 'iasi':
+            plt.ylabel('Channel, Wavenumber $(cm^{-1})$',fontsize=10) 
+        else:
+            plt.ylabel('Channel',fontsize=12)
+        plt.title(f'{instr} {region}', fontsize=12)
+        plt.subplots_adjust(hspace=0.25)
+
+    return fig
+
+def plot_obs_count(dfin,instrlist):
+    """ plot obs count for different regions """
+
+    nax = len(instruments)
+    if nax <= 3:
+        fig = plt.figure(figsize=(10,8))
+        gs = gridspec.GridSpec(1,nax)
+    elif nax == 4:
+        fig = plt.figure(figsize=(10,10))
+        gs = gridspec.GridSpec(2,2)
+    else:
+        mrow=int((nax+1)/2)
+        fig = plt.figure(figsize=(10,12))
+        gs = gridspec.GridSpec(mrow,2)
+
+    tinstrs = []
+    dfinstrlist=list(set(dfin.index.get_level_values('instrument').values))
+    for instr in instrlist:
+        if instr in dfinstrlist:
+            tinstrs.append(instr)
+
+    for i, instr in enumerate(tinstrs):
+        df = dfin.loc[instr]
+        for j, region in enumerate(regions+sfctypes):
+            tmp = df.loc[ (df['region'] == region) ][['count']].rename(columns = {'count': region})
+            if not tmp.empty:
+                if j == 0:
+                    dfrg = tmp
+                else:
+                    dfrg = pd.concat([dfrg, tmp], axis=1, join="outer")
+
+        ax = plt.subplot(gs[i])
+        yindex=dfrg.index.values.tolist()
+        if instr == 'airs' or instr == 'cris' or instr == 'iasi':
+            wnidx= [wvnummap[instr][i] for i in yindex]
+            y2index=[]
+            for ch, wn in zip(yindex,wnidx):
+                y2index.append(f'{ch}, {wn}')
+            yindex = y2index
+        a = np.arange(len(yindex))
+
+        for region in list(dfrg.columns.values):
+            count = dfrg[region].values
+            ax.plot(count, a, linewidth=2.0, alpha=alpha, label=region)
+            """
+            if region == 'GLB' and (instr == 'airs' or instr == 'iasi' or instr == 'cris'):
+                ax2 = ax.twinx()
+                color = 'tab:blue'
+                ax2.plot(count, a, linewidth=2.0, alpha=0.0, label=region)
+                ax2.set_xlabel(f'wavenumber $cm^{-1}$', color = color)
+                ax2.tick_params(axis ='y', labelcolor = color)
+            """
+
+        if i == 0:
+            ax.legend(frameon=False,fontsize='small',numpoints=1,
+                      handletextpad=1.0,borderpad=0.0)
+        ax.xaxis.set_tick_params(labelsize=8)
+
+        if instr == 'airs' or 'cris' in instr:
+            ax.yaxis.set_ticks(a[::5])
+            ax.yaxis.set_ticklabels(yindex[::5])
+            ax.set_ylabel('Channel, Wavenumber $(cm^{-1})$',fontsize=10)
+        elif instr == 'iasi':
+            ax.yaxis.set_ticks(a[::10])
+            ax.yaxis.set_ticklabels(yindex[::10])
+            ax.set_ylabel('Channel, Wavenumber $(cm^{-1})$',fontsize=10)
+        else:
+            ax.yaxis.set_ticks(a)
+            ax.yaxis.set_ticklabels(yindex)
+            ax.set_ylabel('Channel',fontsize=12)
+        ax.yaxis.set_tick_params(labelsize=8)
+
+        ax.text(0.05, 1.01, pannellabel[i],
+                verticalalignment='bottom', horizontalalignment='center',
+                transform=ax.transAxes,
+                color='black', fontsize=12)
+
+        plt.title(f'{instr}', fontsize=12)
+        ax.set_xlabel('mean obs count',fontsize=12)
+        ax.set_ylabel('Channel',fontsize=12)
+
+    plt.subplots_adjust(hspace=0.25)
+    
+    return fig
+
+def plot_omf_std_normalized(dfin,region,instrlist):
+    """ plot normalized omf standard deviation """
+    
+    nax = len(instruments)
+    if nax <= 3:
+        fig = plt.figure(figsize=(10,8))
+        gs = gridspec.GridSpec(1,nax)
+    elif nax == 4:
+        fig = plt.figure(figsize=(10,10))
+        gs = gridspec.GridSpec(2,2)
+    else:
+        mrow=int((nax+1)/2)
+        fig = plt.figure(figsize=(10,12))
+        gs = gridspec.GridSpec(mrow,2)
+
+    tinstrs = []
+    dfinstrlist=list(set(dfin.index.get_level_values('instrument').values))
+    for instr in instrlist:
+        if instr in dfinstrlist:
+            tinstrs.append(instr)
+
+    for i, instr in enumerate(tinstrs):
+        df = dfin.loc[instr]
+        ax = plt.subplot(gs[i])
+        yindex=df.index.values.tolist()
+        a = np.arange(len(yindex))
+        if instr == 'airs' or instr == 'cris' or instr == 'iasi':
+            wnidx= [wvnummap[instr][i] for i in yindex]
+            y2index=[]
+            for ch, wn in zip(yindex,wnidx):
+                y2index.append(f'{ch}, {wn}')
+            yindex = y2index
+        for e, exp in enumerate(exps[1:]):
+            e1=e+1
+            if f'ci_{exp}' in df.columns:
+                stdnorm = df[f'meanstd_{exp}'].values
+                ci = df[f'ci_{exp}'].values
+            else:
+                stdnorm = df[f'meanstd_{exp}'].values
+                ci = None
+            if ci is None:
+                ax.plot(stdnorm, a, marker='o', label=exp, color=mc[e1], mfc=mc[e1], mec=mc[e1],
+                        linewidth=2.0, alpha=alpha)
+            else:
+                ax.errorbar(stdnorm, a, xerr=ci, label=exp, color=mc[e1])
+
+        ax.vlines(100.0,a[0],a[-1],colors='k',linestyles='-',linewidth=0.5,label=None) 
+        if i == 0:
+            ax.legend(frameon=False,fontsize='small',numpoints=1,
+                      handletextpad=1.0,borderpad=0.0)
+
+        ax.xaxis.set_tick_params(labelsize=8)
+        ax.set_xlabel('FG std. dev. (%, normalized)',fontsize=12)
+
+        if instr== 'airs' or 'cris' in instr:
+            ax.yaxis.set_ticks(a[::5])
+            ax.yaxis.set_ticklabels(yindex[::5])
+            ax.set_ylabel('Channel, Wavenumber $(cm^{-1})$',fontsize=10)
+        elif instr == 'iasi':
+            ax.yaxis.set_ticks(a[::10])
+            ax.yaxis.set_ticklabels(yindex[::10])
+            ax.set_ylabel('Channel, Wavenumber $(cm^{-1})$',fontsize=10)
+        else:
+            ax.yaxis.set_ticks(a)
+            ax.yaxis.set_ticklabels(yindex)
+            ax.set_ylabel('Channel',fontsize=12) 
+        ax.yaxis.set_tick_params(labelsize=8)
+         
+        ax.text(0.05, 1.01, pannellabel[i],
+                verticalalignment='bottom', horizontalalignment='center',
+                transform=ax.transAxes,
+                color='black', fontsize=12)
+        
+        plt.title(f'{instr} {region}', fontsize=12)
+
+    plt.subplots_adjust(hspace=0.25)
+
+    return fig
+            
+def main():
+    """ compare OmF of assimilated observations among experiment """
+    """ Note: for avhrr, if tb_obs > 1000. or <= 0., observation 
+        error variance varinv = zero, but qc mark is not changed 
+        in qcmod.F90
+        So, add errinv to further exclude observations out of range 
+        that are not detected by qc mark """
+      
+
+    global instruments, exps, mc, alpha, regions, sfctypes, wvnummap, pannellabel
+
+    statvars = {'lat': 'Latitude', 'lon': 'Longitude', 'time': 'Obs_Time', 
+                'channel': 'Channel_Index','scana': 'Scan_Position',
+                'qcmark': 'QC_Flag',
+                'fwater': 'Water_Fraction', 'fland': 'Land_Fraction',
+                'omf': 'Obs_Minus_Forecast_adjusted',
+                'errinv': 'Inverse_Observation_Error'}
+
+    mergeon = ['lat','lon','time','channel','scana','fwater','fland']
+    idxlist = ['lat','lon','time','channel','scana']
+    mc = ['k', 'r', 'g', 'b', 'm','c','y']
+    alpha = 0.8
+
+    """ directories setup """
+    datahome = '/scratch2/GFDL/gfdlscr/Mingjing.Tong/scrub/radstats'
+    csvhome='/scratch2/GFDL/gfdlscr/Mingjing.Tong/gsidiag/ush/radstats/data'
+    os.makedirs(csvhome, exist_ok=True)
+    fighome = '/scratch2/GFDL/gfdlscr/Mingjing.Tong/gsidiag/ush/radstats/figures/OmFstats'
+    os.makedirs(fighome, exist_ok=True)
+
+    """ experiment setup """
+    expids={'gfs': 'v16p2_C192d', 'shield_cntl': 's2022_C192_v2',
+            'shield_edmf1': 's2022_C192_v2p5_emdfdf',
+            'shield_cntl_mpens': 's2022_C192_v2p5_edmfens',
+            'shield_edmf1_mpens': 's2022_C192_v2p5_edmf1ens0',
+            'iasi_Rcov1p5': 's2022_C192_edmf0ens1_RcovdiasiR1p5',
+            'iasi_Rcov1p5_cld2': 's2022_C192_edmf0ens1_RcovdiasiR1p5_cloud2',
+            'iasi_Rcov1p5_cld2_qc1': 's2022_C192_edmf0ens1_RcovdiasiR1p5_cloud2_qc1',
+            'iasi_RcovD1p5_cld2': 's2022_C192_edmf0ens1_RcovdiasiD1p5_cloud2',
+            'cris_Rcov2p25': 's2022_C192_edmf0ens1_RcovdcrisR2p25',
+            'cris_Rcov2p5': 's2022_C192_edmf0ens1_RcovdcrisR2p5',
+            'cris_Rcov2p5_cld2': 's2022_C192_edmf0ens1_RcovdcrisR2p5_cloud2',
+            'cris_Rcov2p5_cld2_qc1': 's2022_C192_edmf0ens1_RcovdcrisR2p5_cloud2_qc1'
+           }
+    exps=['gfs','shield_cntl','shield_edmf1','shield_cntl_mpens','shield_edmf1_mpens']
+    #exps=['shield_edmf1_mpens','iasi_Rcov1p5','iasi_Rcov1p5_cld2','iasi_Rcov1p5_cld2_qc1','iasi_RcovD1p5_cld2']
+    #exps=['shield_edmf1_mpens','cris_Rcov2p25','cris_Rcov2p5','cris_Rcov2p5_cld2','cris_Rcov2p5_cld2_qc1']
+    sdate=datetime.datetime(2022,6,24,0)
+    edate=datetime.datetime(2022,7,30,18)
+    delta = datetime.timedelta(hours=6)
+
+    """ observation setup """
+    #instruments=['amsua','atms','mhs','ssmis']
+    instruments=['abi','ahi','avhrr','seviri']
+    #instruments=['iasi']
+    #instruments=['cris']
+    gesanl='ges'
+    regions = ['GLB','NH','SH','TR']
+    sfctypes = ['sea','land']
+
+    """ read data setup """
+    readcsv=False
+    rdexpdir=None
+    savecsv=True
+
+    """ figure setup """
+    save_figure=True
+
+    """ setup ends """
+
+    if not os.path.isdir(datahome):
+        raise Exception('datahome directory not exist')
+
+    stdnamemap={}; biasnamemap={}; countnamemap={}
+    for e, exp in enumerate(exps): 
+        stdnamemap[f'omf_{exp}'] = f'std_{exp}'
+        biasnamemap[f'omf_{exp}'] = f'bias_{exp}'
+        countnamemap[f'omf_{exp}'] = f'count_{exp}'
+        if e == 0:
+            estring=exp
+        else:
+            estring += f'_{exp}' 
+
+    figdir=f'{fighome}/{estring}'
+    csvdir=f'{csvhome}/{estring}'
+    if rdexpdir is not None:
+        rdcsvdir=f'{csvhome}/{rdexpdir}' 
+    else:
+        rdcsvdir=csvdir
+
+    if not os.path.exists(csvdir) and savecsv:
+        os.makedirs(csvdir)
+
+    if not os.path.exists(figdir):
+        os.makedirs(figdir)
+    
+    figs = []; fignames = []
+
+    wvnummap={}
+    instrpdlist=[]; instrlist=[] 
+    if readcsv:
+        print ('read dataframe from csv file')
+        for instr in instruments:
+            csvfile=f'{rdcsvdir}/radstats_{instr}.csv'
+            print (csvfile)
+            if os.path.exists(csvfile):
+                dfstdnormbias=pd.read_csv(csvfile).set_index(['channel'])
+                instrpdlist.append(dfstdnormbias)
+                instrlist.append(instr)
+            else:
+                print (f'{csvfile} not exist')
+                raise Exception(f'{csvfile} not exist')
+
+            wncsvfile = f'{rdcsvdir}/wnmap_{instr}.csv'
+            if os.path.exists(wncsvfile):
+                tmp = pd.read_csv(wncsvfile).set_index(['channel'])
+                wvnummap[instr] = tmp.to_dict()['wvnum']
+            else:
+                print (f'{wncsvfile} not exist')
+                raise Exception(f'{wncsvfile} not exist')
+        dfinstr = pd.concat(instrpdlist, keys=instrlist, names=['instrument'])
+    else:
+        for i, instr in enumerate(instruments):
+            print (f'loop over instrument: {instr}')
+            cycpdlist=[]; cyclist=[]
+            cdate = sdate
+            while cdate <= edate:
+                cycdate=cdate.strftime("%Y%m%d%H")
+                print (f'loop over cycles/dates: {cycdate}')
+    
+                # first find common sensors
+                fname={}; dfexp={}
+                for e, exp in enumerate(exps):
+                    datadir='%s/%s/%s'%(datahome,instr,expids[exp])
+                    if not os.path.isdir(datadir):
+                        raise Exception('data directory not exist')
+    
+                    flist=glob(os.path.join(datadir,f'diag_{instr}*_{gesanl}.{cycdate}.nc4'))
+                    fname[e]=[]
+                    if len(flist) > 0:
+                        for ff in flist:
+                            fname[e].append(os.path.basename(ff)) 
+                    else:
+                        raise Exception("data file not exist")
+    
+                for e, exp in enumerate(exps):
+                    if e == 0:
+                        flist = fname[0]
+                    else:
+                        flist = list(set(flist) & set(fname[e]))
+                        if len(flist) < max(len(fname[0]), len(fname[e])):
+                            print (f'WARNING: sensor number are different for {instr}')
+
+                # loop over sensors to read data
+                vars={}; senpdlist=[]; senlist=[]
+                for ff, fname in enumerate(flist):
+                    """ sensor name """
+                    sensor = os.path.basename(fname).split('_')[2]
+                    print ('sensor: ', sensor)
+                    """ find commonly assimilated channels """
+                    ch_use = {}
+                    for e, exp in enumerate(exps):
+                        datadir='%s/%s/%s'%(datahome,instr,expids[exp])
+                        ncdiag = os.path.join(datadir,fname)
+                        print ('ncdiag: ', ncdiag)
+                        use_flag=rlib.read_ncdiag_obs(ncdiag,'use_flag')
+                        chaninfoidx=rlib.read_ncdiag_obs(ncdiag,'chaninfoidx')
+                        if ff == 0 and e == 0:
+                           sensor_chan = rlib.read_ncdiag_obs(ncdiag,'sensor_chan').tolist()
+                           wavenumber = rlib.read_ncdiag_obs(ncdiag,'wavenumber').tolist()
+                           chidx = chaninfoidx.tolist()
+                           senchmap=dict(zip(chidx, sensor_chan))
+                           wvnummap[instr]=dict(zip(sensor_chan, wavenumber))
+
+                        ch_use[e] = []
+                        for i, ch in enumerate(chaninfoidx):
+                            if use_flag[i] == 1:
+                                ch_use[e].append(ch)
+                  
+                    for e, exp in enumerate(exps):
+                        if e == 0:
+                            channel_use = ch_use[e]
+                        else:
+                            channel_use = list(set(channel_use) & set(ch_use[e])) 
+              
+                    for e, exp in enumerate(exps):
+                        datadir='%s/%s/%s'%(datahome,instr,expids[exp]) 
+                        ncdiag = os.path.join(datadir,fname) 
+                        print ('ncdiag: ', ncdiag)
+ 
+                        for varid, var in statvars.items(): 
+                            vars[varid]=rlib.read_ncdiag_obs(ncdiag,var)
+    
+                        tmp = pd.DataFrame(vars)
+                        print ('all obs ', tmp.shape[0])
+
+                        # subset all assimilated channels
+                        tmpdf = tmp.loc[ (tmp['channel'].isin(channel_use)) ].reset_index(drop=True)
+                        print ('assimilated channels ', tmpdf.shape[0])
+                        # subset assimilated observation
+                        tmp = tmpdf.loc[ (tmpdf['qcmark'] == 0.) & tmpdf['errinv'] > 0. ].reset_index(drop=True)
+                        sublist=mergeon+['omf']
+                        tmp = tmp[sublist]
+                        print ('assimilated obs ', tmp.shape[0])
+                     
+                        if e == 0:
+                            dfexp = tmp
+                        else:
+                            if e == 1:
+                                dfexp = dfexp.merge(tmp, how='inner', on=mergeon,
+                                                    suffixes=(f'_{exps[0]}', f'_{exp}'))
+                            else:
+                                tmp.columns = ['{}{}'.format(c, '' if c in mergeon else f'_{exp}')
+                                               for c in tmp.columns]
+                                dfexp = dfexp.merge(tmp, how='inner', on=mergeon)
+                    
+                    print ('inner merged obs ', dfexp.shape[0])    
+
+                    senpdlist.append(dfexp)
+                    senlist.append(sensor)
+
+                """ concat stats from sensors for the instrument """
+                dfsen =  pd.concat(senpdlist, keys=senlist, names=['sensor', 'Row ID'])
+                #dfsen =  pd.concat(senpdlist, keys=senlist, names=['sensor'])
+                #dfsen = dfsen.set_index(mergeon,append=True).reset_index(level='Row ID', drop=True)
+
+                print (f'compute {cycdate} std and bias')
+                rglist=[]; rgpdlist=[]
+                for region in regions:
+                    if region == 'NH':
+                        dftmp = dfsen.loc[ (dfsen['lat'] > 25.0) ].reset_index(level='Row ID', drop=True)
+                    elif region == 'SH':
+                        dftmp = dfsen.loc[ (dfsen['lat'] < -25.0) ].reset_index(level='Row ID', drop=True)
+                    elif region == 'TR':
+                        dftmp = dfsen.loc[ (dfsen['lat'] <= 25.0) & (dfsen['lat'] >= -25.0) ].reset_index(level='Row ID', drop=True)
+                    else:
+                        dftmp = dfsen.reset_index(level='Row ID', drop=True)
+                    tmp = dftmp.drop(['fwater','fland'],axis=1)
+                    tmp = tmp.set_index(idxlist,append=True)
+                    """ now the columns are omf of each experiment """ 
+                    dfstd = tmp.groupby(['channel']).std().rename(columns=stdnamemap)
+                    dfbias = tmp.groupby(['channel']).mean().rename(columns=biasnamemap)
+                    dfcount = tmp.groupby(['channel']).count().rename(columns=countnamemap)
+                    dfstats = pd.concat([dfstd,dfbias,dfcount], axis=1)
+                    rglist.append(region)
+                    rgpdlist.append(dfstats)
+                for stype in sfctypes:
+                    if stype == 'sea':
+                        dftmp = dfsen.loc[ (dfsen['fwater'] >= 0.99) ].reset_index(level='Row ID', drop=True)
+                    elif stype == 'land':
+                        dftmp = dfsen.loc[ (dfsen['fland'] >= 0.99) ].reset_index(level='Row ID', drop=True)
+                    else:
+                        print ('surface type not avaiable')
+                    tmp = dftmp.drop(['fwater','fland'],axis=1)
+                    tmp = tmp.set_index(idxlist,append=True)
+
+                    dfstd = tmp.groupby(['channel']).std().rename(columns=stdnamemap)
+                    dfbias = tmp.groupby(['channel']).mean().rename(columns=biasnamemap)
+                    dfcount = tmp.groupby(['channel']).count().rename(columns=countnamemap)
+                    dfstats = pd.concat([dfstd,dfbias,dfcount], axis=1)
+                    rglist.append(stype)
+                    rgpdlist.append(dfstats)
+
+                """ concat stats for all regions """
+                dfrgstats = pd.concat(rgpdlist, keys=rglist, names=['region'])
+          
+                cycpdlist.append(dfrgstats)
+                cyclist.append(cycdate)
+
+                cdate += delta
+ 
+            """ concat dfstd for all cycles """
+            dfcyc = pd.concat(cycpdlist, keys=cyclist, names=['cycle'])
+
+            print ('compute normalized standard deviation')
+            dfstdnormbias = compute_stdnorm_meanbias(dfcyc,senchmap)
+            instrpdlist.append(dfstdnormbias)
+            instrlist.append(instr)
+
+            """ save dataframe """
+            if savecsv:
+                csvfile=f'{csvdir}/radstats_{instr}.csv'
+                if os.path.exists(csvfile):
+                    os.remove(csvfile)
+                dfstdnormbias.to_csv(csvfile)
+                var={}
+                var['channel']=wvnummap[instr].keys()
+                var['wvnum']=wvnummap[instr].values()
+                dfwvnum = pd.DataFrame(var).set_index(['channel'])
+                wncsvfile=f'{csvdir}/wnmap_{instr}.csv'
+                if os.path.exists(wncsvfile):
+                    os.remove(wncsvfile)
+                dfwvnum.to_csv(wncsvfile)
+
+        dfinstr = pd.concat(instrpdlist, keys=instrlist, names=['instrument']).reset_index(level='region')
+
+    print ('starts to plot')
+    print ('plot normalized omf std')
+    pannellabel=glib.plabel()
+
+    suffix=''
+    for instr in instrlist:
+        suffix += f'_{instr}'
+    for region in regions+sfctypes:
+        fig = plot_omf_std_normalized(dfinstr.loc[ (dfinstr['region'] == region) ],region,instruments)
+        figs.append(fig)
+        fignames.append(f'rad_omfstd_normalized_{region}')
+
+    print ('plot omf bias')
+    for region in regions+sfctypes:
+        fig = plot_omf_bias(dfinstr.loc[ (dfinstr['region'] == region) ],region,instruments)
+        figs.append(fig)
+        fignames.append(f'rad_omf_bias_{region}')
+
+    print ('plot data count')
+    fig = plot_obs_count(dfinstr,instruments)
+    figs.append(fig)
+    fignames.append('rad_obs_count')
+
+    if save_figure:
+        for fig,figname in zip(figs,fignames):
+            figname = f'{figdir}/{figname}{suffix}'
+            glib.savefigure(fig,figname,format='png')
+    else:
+        plt.show()
+
+    sys.exit(0)
+            
+if __name__=='__main__':
+    try:
+        main()
+    except Exception as e:
+        print (type(e))
+        sys.exit(2)
+
