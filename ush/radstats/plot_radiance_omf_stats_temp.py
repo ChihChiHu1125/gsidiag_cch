@@ -109,11 +109,11 @@ def plot_omf_bias(dfin,region,instrlist):
         df = dfin.loc[instr][biascols].rename(columns=biasnmmap)
         ax = plt.subplot(gs[i])
         if i != 0:
-            df.plot(ax=ax,kind='barh',width=0.9,sort_columns=True,color=lc,alpha=alpha,
-                    fontsize=12,edgecolor='k',linewidth=0.0,legend=False)
+            df.plot(ax=ax,kind='barh',width=0.9,color=lc,alpha=alpha,
+                    edgecolor='k',linewidth=0.0,legend=False)
         else:
-            df.plot(ax=ax,kind='barh',width=0.9,sort_columns=True,color=lc,alpha=alpha,
-                    fontsize=12,edgecolor='k',linewidth=0.0)
+            df.plot(ax=ax,kind='barh',width=0.9,color=lc,alpha=alpha,
+                    edgecolor='k',linewidth=0.0)
         yindex=df.index.values.tolist()
         if instr == 'airs' or instr == 'cris' or instr == 'iasi':
             wnidx= [wvnummap[instr][i] for i in yindex]
@@ -324,7 +324,6 @@ def main():
         So, add errinv to further exclude observations out of range 
         that are not detected by qc mark """
       
-
     global instruments, exps, mc, alpha, regions, sfctypes, wvnummap, pannellabel
 
     statvars = {'lat': 'Latitude', 'lon': 'Longitude', 'time': 'Obs_Time', 
@@ -349,8 +348,22 @@ def main():
     """ experiment setup """
     expids={'gfs': 'v16p2_C192d', 'shield_cntl': 's2022_C192_v2',
             'shield_edmf1': 's2022_C192_v2p5_emdfdf',
-            'shield_cntl_mpens': 's2022_C192_v2p5_edmfens',
-            'shield_edmf1_mpens': 's2022_C192_v2p5_edmf1ens0',
+            'cntl_dpens': 's2022_C192_v2p5_edmfens',
+            'edmf1_dpens': 's2022_C192_v2p5_edmf1ens0',
+            'edmf1_dpens_Rcov': 's2022_C192_v2p5_edmf1ens0_Rcov',
+            'HL_1.25': 's2022_C192_edmf0ens1_RcovhliasiR1p25',
+            'HL_1.5': 's2022_C192_edmf0ens1_RcovhliasiR1p5',
+            'HL_1.75': 's2022_C192_edmf0ens1_RcovhliasiR1p75',
+            'D_1.5': 's2022_C192_edmf0ens1_RcovdiasiR1p5',
+            'D_1.5_QCold': 's2022_C192_edmf0ens1_RcovdiasiR1p5_QCold',
+            'D_1.75': 's2022_C192_edmf0ens1_RcovdiasiR1p75',
+            'D_1.5_cch': 's2022_C192_edmf0ens1_RcovdiasiR1p5_cloud2',
+            'D_2.0_cch': 's2022_C192_edmf0ens1_RcovdiasiR2p0_cloud2',
+            'D_1.5_cch_QCold': 's2022_C192_edmf0ens1_RcovdiasiR1p5_cloud2_qc1',
+            'D_d1.5_cch': 's2022_C192_edmf0ens1_RcovdiasiD1p5_cloud2',
+            'D_d1.75_cch': 's2022_C192_edmf0ens1_RcovdiasiD1p75_cloud2',
+            'D_1.75_QCold': 's2022_C192_edmf0ens1_RcovdiasiR1p75_QCold',
+            'D_2.0_QCold': 's2022_C192_edmf0ens1_RcovdcrisR2p0_QCold',
            }
 
     expstr='_EXPS'
@@ -367,7 +380,7 @@ def main():
     sfctypes = ['sea','land']
 
     """ read data setup """
-    readcsv=False
+    readcsv=_READCSV
     rdexpdir=None
     savecsv=True
 
@@ -377,7 +390,7 @@ def main():
     """ setup ends """
 
     if not os.path.isdir(datahome):
-        raise Exception('datahome directory not exist')
+        sys.exit("datahome directory not exist")
 
     stdnamemap={}; biasnamemap={}; countnamemap={}
     for e, exp in enumerate(exps): 
@@ -401,7 +414,7 @@ def main():
 
     if not os.path.exists(figdir):
         os.makedirs(figdir)
-    
+
     figs = []; fignames = []
 
     wvnummap={}
@@ -416,16 +429,14 @@ def main():
                 instrpdlist.append(dfstdnormbias)
                 instrlist.append(instr)
             else:
-                print (f'{csvfile} not exist')
-                raise Exception(f'{csvfile} not exist')
+                sys.exit(f'{csvfile} not exist')
 
             wncsvfile = f'{rdcsvdir}/wnmap_{instr}.csv'
             if os.path.exists(wncsvfile):
                 tmp = pd.read_csv(wncsvfile).set_index(['channel'])
                 wvnummap[instr] = tmp.to_dict()['wvnum']
             else:
-                print (f'{wncsvfile} not exist')
-                raise Exception(f'{wncsvfile} not exist')
+                sys.exit(f'{wncsvfile} not exist')
         dfinstr = pd.concat(instrpdlist, keys=instrlist, names=['instrument'])
     else:
         for i, instr in enumerate(instruments):
@@ -441,7 +452,7 @@ def main():
                 for e, exp in enumerate(exps):
                     datadir='%s/%s/%s'%(datahome,instr,expids[exp])
                     if not os.path.isdir(datadir):
-                        raise Exception('data directory not exist')
+                        sys.exit(f'{datadir} not exist')
     
                     flist=glob(os.path.join(datadir,f'diag_{instr}*_{gesanl}.{cycdate}.nc4'))
                     fname[e]=[]
@@ -449,7 +460,7 @@ def main():
                         for ff in flist:
                             fname[e].append(os.path.basename(ff)) 
                     else:
-                        raise Exception("data file not exist")
+                        sys.exit(f'data file not exist in {datadir}')
     
                 for e, exp in enumerate(exps):
                     if e == 0:

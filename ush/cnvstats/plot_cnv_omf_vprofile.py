@@ -227,7 +227,7 @@ def main():
     os.makedirs(fighome, exist_ok=True)
 
     """ ### experiment setup ### """
-    expids={'gfs': 'v16p2_C192c',
+    expids={'gfs': 'v16p2_C192d',
             'shield_replay4d': 's2022_C192_expv16rp4d',
             'shield_edmf1_replay4d': 's2022_C192_edmfdf_expv16rp4d',
             'shield_cntl': 's2022_C192_v2',
@@ -238,7 +238,6 @@ def main():
    
     sdate=datetime.datetime(2022,6,24,0)
     edate=datetime.datetime(2022,7,31,0)
-    edate=sdate
     delta = datetime.timedelta(hours=6)
 
     """ ### observation type ### """
@@ -261,7 +260,6 @@ def main():
     """ dataframe read option """
     readcsv=False
     rdexpdir=None
-    #rdexpdir='gfs_shield_replay4d_shield_cntl_shield_edmf1_shield_cntl_mpens_shield_edmf1_mpens'
     savecsv=True
 
     """ ### plot options ### """
@@ -276,7 +274,7 @@ def main():
     norm_by_cntl=True
     sameassimobs=True
     gesanl=['ges']
-    plotanl=True
+    plotanl=False
     if plotanl:
         norm_by_cntl=False
         sameassimobs=False

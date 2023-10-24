@@ -6,11 +6,17 @@
 
 set -x
 
-instrs="iasi"
-expids="gfs-shield_cntl-shield_edmf1"
-SDATE=2022062400
-EDATE=2022082400
+#instrs="iasi"
+#instrs="cris"
+instrs="amsua-atms-mhs-ssmis"
+#instrs="abi-ahi-avhrr-seviri"
+#expids="gfs-shield_edmf1_mpens-D_1.5_QCold-D_2.0_QCold"
+expids="edmf1_dpens-edmf1_dpens_Rcov"
+SDATE=2022062000
+EDATE=2022073118
 delta=6
+readcsv="False"
+
 plotid=${instrs}_${expids}_${SDATE}-${EDATE}-${delta}
 
 wrkdir=/scratch2/GFDL/gfdlscr/Mingjing.Tong/gsidiag/ush/radstats/work
@@ -42,12 +48,15 @@ echo "s/_EHH/$EH/"          >> changedate
 echo "s/_DELTAT/$delta/"    >> changedate
 echo "s/_EXPS/$expids/"     >> changedate
 echo "s/_INSTR/$instrs/"    >> changedate
+echo "s/_READCSV/$readcsv/" >> changedate
 sed -f changedate ../plot_radiance_omf_stats_temp.py > plot_radiance_omf_${plotid}.py
 chmod 755 plot_radiance_omf_${plotid}.py
 
 WALLT="02:00:00"
 PROJECT_CODE=gfdlhires
 QUEUE=batch
+
+source ~/.bashrc 1> /dev/null 2>&1
 
 sbatch --parsable --ntasks-per-node=1 --nodes=1 -t $WALLT -A $PROJECT_CODE -q $QUEUE -J ${plotid} \
        -o log.${plotid} -e log.${plotid} plot_radiance_omf_${plotid}.py
