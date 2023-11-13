@@ -86,12 +86,18 @@ def plot_omf_bias(dfin,region,instrlist):
         fig = plt.figure(figsize=(10,8))
         gs = gridspec.GridSpec(1,nax)
     elif nax == 4:
-        fig = plt.figure(figsize=(10,10))
+        fig = plt.figure(figsize=(8,8))
         gs = gridspec.GridSpec(2,2)
+    elif nax == 6:
+        fig = plt.figure(figsize=(10,8))
+        gs = gridspec.GridSpec(2,3)
+    elif nax == 9:
+        fig = plt.figure(figsize=(11,11))
+        gs = gridspec.GridSpec(3,3)
     else:
-        mrow=int((nax+1)/2)
+        mrow=int((nax+1)/3)
         fig = plt.figure(figsize=(10,12))
-        gs = gridspec.GridSpec(mrow,2)
+        gs = gridspec.GridSpec(mrow,3)
 
     tinstrs = []
     dfinstrlist=list(set(dfin.index.get_level_values('instrument').values))
@@ -160,12 +166,18 @@ def plot_obs_count(dfin,instrlist):
         fig = plt.figure(figsize=(10,8))
         gs = gridspec.GridSpec(1,nax)
     elif nax == 4:
-        fig = plt.figure(figsize=(10,10))
+        fig = plt.figure(figsize=(8,8))
         gs = gridspec.GridSpec(2,2)
+    elif nax == 6:
+        fig = plt.figure(figsize=(10,7))
+        gs = gridspec.GridSpec(2,3)
+    elif nax == 9:
+        fig = plt.figure(figsize=(11,11))
+        gs = gridspec.GridSpec(3,3)
     else:
-        mrow=int((nax+1)/2)
+        mrow=int((nax+1)/3)
         fig = plt.figure(figsize=(10,12))
-        gs = gridspec.GridSpec(mrow,2)
+        gs = gridspec.GridSpec(mrow,3)
 
     tinstrs = []
     dfinstrlist=list(set(dfin.index.get_level_values('instrument').values))
@@ -237,20 +249,39 @@ def plot_obs_count(dfin,instrlist):
     
     return fig
 
-def plot_omf_std_normalized(dfin,region,instrlist):
+def plot_omf_std_normalized(dfin,region,instrlist,pltlegend=True,rgidintitle=True):
     """ plot normalized omf standard deviation """
     
+    if rgidintitle:
+        rgtitle=region
+    else:
+        rgtitle=''
+    fontsize=10
+    lw=1.0
     nax = len(instruments)
-    if nax <= 3:
+    if nax == 1:
+        fig = plt.figure(figsize=(4,3))
+        fontsize=8
+        rgtitle=''
+        lw=1.0
+        gs = gridspec.GridSpec(1,1)
+        plt.subplots_adjust(bottom=0.15, left=0.15)
+    elif nax <= 3:
         fig = plt.figure(figsize=(10,8))
         gs = gridspec.GridSpec(1,nax)
     elif nax == 4:
-        fig = plt.figure(figsize=(10,10))
+        fig = plt.figure(figsize=(8,8))
         gs = gridspec.GridSpec(2,2)
+    elif nax == 6:
+        fig = plt.figure(figsize=(10,7))
+        gs = gridspec.GridSpec(2,3)
+    elif nax == 9:
+        fig = plt.figure(figsize=(11,11))
+        gs = gridspec.GridSpec(3,3)
     else:
-        mrow=int((nax+1)/2)
+        mrow=int((nax+1)/3)
         fig = plt.figure(figsize=(10,12))
-        gs = gridspec.GridSpec(mrow,2)
+        gs = gridspec.GridSpec(mrow,3)
 
     tinstrs = []
     dfinstrlist=list(set(dfin.index.get_level_values('instrument').values))
@@ -272,45 +303,67 @@ def plot_omf_std_normalized(dfin,region,instrlist):
         for e, exp in enumerate(exps[1:]):
             e1=e+1
             if f'ci_{exp}' in df.columns:
-                stdnorm = df[f'meanstd_{exp}'].values
-                ci = df[f'ci_{exp}'].values
+                if instr == 'iasi':
+                    stdnorm = df[f'meanstd_{exp}'].values[::3]
+                    ci = df[f'ci_{exp}'].values[::3]
+                    ya = a[::3]
+                    if e == 0:
+                        print ('std', stdnorm)
+                        print ('ci', ci)
+                elif instr == 'cris':
+                    stdnorm = df[f'meanstd_{exp}'].values[::2]
+                    ci = df[f'ci_{exp}'].values[::2]
+                    ya = a[::2]
+                else:
+                    stdnorm = df[f'meanstd_{exp}'].values
+                    ci = df[f'ci_{exp}'].values
+                    ya = a
             else:
-                stdnorm = df[f'meanstd_{exp}'].values
+                if instr == 'iasi':
+                    stdnorm = df[f'meanstd_{exp}'].values[::3]
+                    ya = a[::3]
+                elif instr == 'cris':
+                    stdnorm = df[f'meanstd_{exp}'].values[::2]
+                    ya = a[::2]
+                else:
+                    stdnorm = df[f'meanstd_{exp}'].values
+                    ya = a
                 ci = None
             if ci is None:
-                ax.plot(stdnorm, a, marker='o', label=exp, color=mc[e1], mfc=mc[e1], mec=mc[e1],
-                        linewidth=2.0, alpha=alpha)
+                ax.plot(stdnorm, ya, marker='o', label=exp, color=mc[e1], mfc=mc[e1], mec=mc[e1],
+                        linewidth=lw, alpha=alpha)
             else:
-                ax.errorbar(stdnorm, a, xerr=ci, label=exp, color=mc[e1])
+                ax.errorbar(stdnorm, ya, xerr=ci, label=exp, color=mc[e1], linewidth=lw,
+                            elinewidth=lw)
 
-        ax.vlines(100.0,a[0],a[-1],colors='k',linestyles='-',linewidth=0.5,label=None) 
-        if i == 0:
+        ax.vlines(100.0,a[0],a[-1],colors='k',linestyles='--',linewidth=lw,label=None) 
+        if i == 0 and nax > 1 and pltlegend:
             ax.legend(frameon=False,fontsize='small',numpoints=1,
                       handletextpad=1.0,borderpad=0.0)
 
         ax.xaxis.set_tick_params(labelsize=8)
-        ax.set_xlabel('FG std. dev. (%, normalized)',fontsize=12)
+        ax.set_xlabel('normalized O-F std. dev. (%)',fontsize=8)
 
-        if instr== 'airs' or 'cris' in instr:
-            ax.yaxis.set_ticks(a[::5])
-            ax.yaxis.set_ticklabels(yindex[::5])
-            ax.set_ylabel('Channel, Wavenumber $(cm^{-1})$',fontsize=10)
-        elif instr == 'iasi':
-            ax.yaxis.set_ticks(a[::10])
-            ax.yaxis.set_ticklabels(yindex[::10])
-            ax.set_ylabel('Channel, Wavenumber $(cm^{-1})$',fontsize=10)
+        if instr == 'iasi':
+            ax.yaxis.set_ticks(a[::12])
+            ax.yaxis.set_ticklabels(yindex[::12])
+            ax.set_ylabel('Channel, Wavenumber $(cm^{-1})$',fontsize=fontsize)
+        elif 'cris' in instr:
+            ax.yaxis.set_ticks(a[::8])
+            ax.yaxis.set_ticklabels(yindex[::8])
+            ax.set_ylabel('Channel, Wavenumber $(cm^{-1})$',fontsize=fontsize)
         else:
             ax.yaxis.set_ticks(a)
             ax.yaxis.set_ticklabels(yindex)
-            ax.set_ylabel('Channel',fontsize=12) 
+            ax.set_ylabel('Channel',fontsize=fontsize) 
         ax.yaxis.set_tick_params(labelsize=8)
          
         ax.text(0.05, 1.01, pannellabel[i],
                 verticalalignment='bottom', horizontalalignment='center',
                 transform=ax.transAxes,
-                color='black', fontsize=12)
+                color='black', fontsize=fontsize)
         
-        plt.title(f'{instr} {region}', fontsize=12)
+        plt.title(f'{instr} {rgtitle}', fontsize=12)
 
     plt.subplots_adjust(hspace=0.25)
 
@@ -335,7 +388,7 @@ def main():
 
     mergeon = ['lat','lon','time','channel','scana','fwater','fland']
     idxlist = ['lat','lon','time','channel','scana']
-    mc = ['k', 'r', 'g', 'b', 'm','c','y']
+    mc = ['k', 'r', 'b', 'g', 'm','c','y']
     alpha = 0.8
 
     """ directories setup """
@@ -346,11 +399,11 @@ def main():
     os.makedirs(fighome, exist_ok=True)
 
     """ experiment setup """
-    expids={'gfs': 'v16p2_C192d', 'shield_cntl': 's2022_C192_v2',
-            'shield_edmf1': 's2022_C192_v2p5_emdfdf',
-            'cntl_dpens': 's2022_C192_v2p5_edmfens',
-            'edmf1_dpens': 's2022_C192_v2p5_edmf1ens0',
-            'edmf1_dpens_Rcov': 's2022_C192_v2p5_edmf1ens0_Rcov',
+    expids={'gfsexp': 'v16p2_C192d', 'da_cntl': 's2022_C192_v2',
+            'da_edmf1': 's2022_C192_v2p5_emdfdf',
+            'da_cntl_dedmfens': 's2022_C192_v2p5_edmfens',
+            'da_edmf1_dedmfens': 's2022_C192_v2p5_edmf1ens0',
+            'da_edmf1_dedmfens_Rcov': 's2022_C192_v2p5_edmf1ens0_Rcov',
             'HL_1.25': 's2022_C192_edmf0ens1_RcovhliasiR1p25',
             'HL_1.5': 's2022_C192_edmf0ens1_RcovhliasiR1p5',
             'HL_1.75': 's2022_C192_edmf0ens1_RcovhliasiR1p75',
@@ -371,6 +424,7 @@ def main():
     sdate=datetime.datetime(_SYYYY,_SMM,_SDD,_SHH)
     edate=datetime.datetime(_EYYYY,_EMM,_EDD,_EHH)
     delta = datetime.timedelta(hours=_DELTAT)
+    allowmissingcycle = True
 
     """ observation setup """
     instrstr='_INSTR'
@@ -385,6 +439,8 @@ def main():
     savecsv=True
 
     """ figure setup """
+    pltlegend=_PLEGEND
+    rgidintitle=_RGINTITLE
     save_figure=True
 
     """ setup ends """
@@ -446,7 +502,7 @@ def main():
             while cdate <= edate:
                 cycdate=cdate.strftime("%Y%m%d%H")
                 print (f'loop over cycles/dates: {cycdate}')
-    
+                skipcycle=False  
                 # first find common sensors
                 fname={}; dfexp={}
                 for e, exp in enumerate(exps):
@@ -460,7 +516,11 @@ def main():
                         for ff in flist:
                             fname[e].append(os.path.basename(ff)) 
                     else:
-                        sys.exit(f'data file not exist in {datadir}')
+                        if allowmissingcycle:
+                            print (f'no data for cycle {cycdate}')
+                            skipcycle=True
+                        else:      
+                            sys.exit(f'data file not exist in {datadir}')
     
                 for e, exp in enumerate(exps):
                     if e == 0:
@@ -469,6 +529,14 @@ def main():
                         flist = list(set(flist) & set(fname[e]))
                         if len(flist) < max(len(fname[0]), len(fname[e])):
                             print (f'WARNING: sensor number are different for {instr}')
+                            if allowmissingcycle:
+                                skipcycle=True
+                            else:
+                                sys.exit(f'sensor number are different for {instr}')
+
+                if skipcycle:
+                    cdate += delta
+                    continue
 
                 # loop over sensors to read data
                 vars={}; senpdlist=[]; senlist=[]
@@ -621,7 +689,8 @@ def main():
     for instr in instrlist:
         suffix += f'_{instr}'
     for region in regions+sfctypes:
-        fig = plot_omf_std_normalized(dfinstr.loc[ (dfinstr['region'] == region) ],region,instruments)
+        fig = plot_omf_std_normalized(dfinstr.loc[ (dfinstr['region'] == region) ],region,instruments,
+                                      pltlegend=pltlegend,rgidintitle=rgidintitle)
         figs.append(fig)
         fignames.append(f'rad_omfstd_normalized_{region}')
 

@@ -8,14 +8,23 @@ set -x
 
 #instrs="iasi"
 #instrs="cris"
-instrs="amsua-atms-mhs-ssmis"
+#instrs="seviri"
+#instrs="amsua-atms-mhs-ssmis"
+#instrs="amsua-atms-mhs-iasi-abi-ssmis-cris-ahi-seviri"
+instrs="amsua-atms-mhs-ssmis-abi-ahi"
 #instrs="abi-ahi-avhrr-seviri"
+#instrs="iasi-abi-ahi-cris-avhrr-seviri"
 #expids="gfs-shield_edmf1_mpens-D_1.5_QCold-D_2.0_QCold"
-expids="edmf1_dpens-edmf1_dpens_Rcov"
+#expids="edmf1_dedmfens-edmf1_dedmfens_Rcov"
+#expids="gfsexp-da_cntl-da_edmf1-da_cntl_dedmfens-da_edmf1_dedmfens"
+expids="da_edmf1_dedmfens-da_edmf1_dedmfens_Rcov"
 SDATE=2022062000
 EDATE=2022073118
+EDATE=2022082318
 delta=6
-readcsv="False"
+readcsv=True
+PLEGEND=False
+RGINTITLE=False
 
 plotid=${instrs}_${expids}_${SDATE}-${EDATE}-${delta}
 
@@ -49,6 +58,8 @@ echo "s/_DELTAT/$delta/"    >> changedate
 echo "s/_EXPS/$expids/"     >> changedate
 echo "s/_INSTR/$instrs/"    >> changedate
 echo "s/_READCSV/$readcsv/" >> changedate
+echo "s/_PLEGEND/$PLEGEND/" >> changedate
+echo "s/_RGINTITLE/$RGINTITLE/" >> changedate
 sed -f changedate ../plot_radiance_omf_stats_temp.py > plot_radiance_omf_${plotid}.py
 chmod 755 plot_radiance_omf_${plotid}.py
 

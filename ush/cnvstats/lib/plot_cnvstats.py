@@ -131,29 +131,38 @@ def mean_confidence_interval(data, confidence=0.95):
 
     return [m, h]
 
-def plot_vprofile(dfin,obsvars,expids,region,stats='rms',gpsonalt=True,RH=True,
-                  plotcount=False,pltytop=None,colorlist=None,plotanl=False,
-                  norm_by_cntl=True):
+def plot_vprofile(dfin,obsvars,expids,region,pbot,pbotq,pbotg,hbot,
+                  stats='rms',gpsonalt=True,RH=True,plotcount=False,
+                  pltytop=None,colorlist=None,plotanl=False,
+                  norm_by_cntl=True,pltlegend=True,pltplabel=True,
+                  subtitle=''):
 
     """ plot vertical profile of fit to obs """
     
+    fontsize=10
+    lw=2.0
     if len(obsvars) <= 3:
         if len(obsvars) == 1:
-            fig = plt.figure()
+            fig = plt.figure(figsize=(4,3))
+            fontsize=8
+            lw=1.0
         else:
             fig = plt.figure(figsize=(10,8))
         gs = gridspec.GridSpec(1,len(obsvars))
+        plt.subplots_adjust(bottom=0.15, left=0.15)
     elif len(obsvars) == 4:
         fig = plt.figure(figsize=(10,10))
         gs = gridspec.GridSpec(2,2)
     else:
-        fig = plt.figure(figsize=(12,10))
+        fontsize=8
+        lw=1.0
+        fig = plt.figure(figsize=(10,6))
         gs = gridspec.GridSpec(2,3)
 
     if colorlist is not None:
         mc = colorlist
     else:
-        mc = ['k', 'b', 'r', 'g', 'm','c','y']
+        mc = ['k', 'r', 'b', 'g', 'm','c','y']
 
     if plotanl:
         gesanl=['ges','anl']
@@ -162,25 +171,57 @@ def plot_vprofile(dfin,obsvars,expids,region,stats='rms',gpsonalt=True,RH=True,
 
     alpha = 0.5
     nempty=0
+    yb=pbot.tolist()
+    unit=''
+    opltytop=pltytop
     for i, obs in enumerate(obsvars):
+        plabel=''
+        obslabel=obs
         if obs == 'q':
             if RH: 
                 unit='%'
             else:
                 unit='kg/kg'
+            yb=pbotq.tolist()
+            plabel='(c)'
+            obslabel='Sp. Humidity'
+            if pltytop is None: opltytop=200
         elif obs[0] == 'q':
             if not wp: 
                 unit='$10^{-5} kg/kg$'
             else:
                 unit='$kg/m^2$'
+            yb=pbotq.tolist()
+            if pltytop is None: opltytop=200
         elif obs[0] == 't':
             unit='K'
-        elif obs == 'uv' or obs == 'amv' or obs == 'sfcwnd':
+            plabel='(b)'
+            obslabel='Temperature'
+            if pltytop is None: opltytop=5
+        elif obs == 'uv':
             unit='m/s'
+            plabel='(a)'
+            obslabel='Conventional winds'
+            if pltytop is None: opltytop=5
+        elif obs == 'amv':
+            unit='m/s'
+            plabel='(e)'
+            obslabel='AMVs'
+            if pltytop is None: opltytop=50
+        elif obs == 'sfcwnd':
+            unit='m/s'
+            plabel='(f)'
         elif obs == 'ps' or obs == 'tcp':
             unit='hPa'
         elif obs == 'gps':
             unit='%'
+            plabel='(d)'
+            if gpsonalt:
+                yb=hbot.tolist()
+            else:
+                yb=pbotg.tolist()
+            obslabel='GPSRO bending angle'
+            opltytop=pltytop
 
         ax = plt.subplot(gs[i])
 
@@ -191,17 +232,26 @@ def plot_vprofile(dfin,obsvars,expids,region,stats='rms',gpsonalt=True,RH=True,
                 tls='-'
             if region in dfin[obs][loop].index.get_level_values('region'):
                 df = dfin[obs][loop].loc[region,:].reset_index()
-                """ subset below pltytop """
-                if pltytop is not None:
+                """ subset below opltytop """
+                if opltytop is not None:
                     if gpsonalt:
-                        df = df.loc[ (df['pltlev'] <= pltytop) ] 
+                        df = df.loc[ (df['pltlev'] <= opltytop) ] 
                     else:
-                        df = df.loc[ (df['pltlev'] >= pltytop) ]
+                        df = df.loc[ (df['pltlev'] >= opltytop) ]
                 #yindex=df.index.values.tolist()
-                yindex=df['pltlev'].values.tolist()
-                a = np.arange(len(yindex))
+                yidx=df['pltlev'].values.tolist()
+                a = np.arange(len(yidx))+0.5
+                if opltytop is not None:
+                    ik = min(len(a)+1,len(yb))
+                else:
+                    ik = len(a)
+                ylb = yb[:ik]
+                yindex = np.arange(len(ylb))
+                #print ('yidx', yidx)
+                #print ('yindex ', yindex)
                 for e,exp in enumerate(expids):
                     tlabel=f'{exp}_{loop}'
+                    #print (list(df.columns))
                     if stats != 'bias' and norm_by_cntl:
                         if e > 0:
                             if f'ci_{stats}_{exp}' in df.columns:
@@ -214,14 +264,25 @@ def plot_vprofile(dfin,obsvars,expids,region,stats='rms',gpsonalt=True,RH=True,
                                 tsnorm=snorm
                             else:
                                 tsnorm=snorm[::-1]
+                            #print (tsnorm)
                             if ci is None:
                                 ax.plot(tsnorm, a, marker='o', label=exp, color=mc[e], mfc=mc[e], mec=mc[e],
-                                        linewidth=2.0, alpha=alpha)
+                                        linewidth=lw, alpha=alpha)
                             else:
-                                ax.errorbar(tsnorm, a, xerr=ci, label=exp, color=mc[e])
+                                if obs == 'gps' and gpsonalt:
+                                    tci=ci
+                                else:
+                                    tci=ci[::-1]
+                                tyidx=a+(e-1)*0.05
+                                #print ('ci', ci)
+                                ax.errorbar(tsnorm, tyidx, xerr=tci, label=exp, color=mc[e], linewidth=lw,
+                                            elinewidth=lw)
                         else:
-                            plt.vlines(100.,a[0],a[-1],colors='k',linestyles='--',linewidth=2.0,label=None)
-                            ax.set_xlabel(f'normalized OmF {stats} (%)')
+                            plt.vlines(100.,a[0],a[-1],colors='k',linestyles='--',linewidth=lw,label=None)
+                            if stats == 'std':  
+                                ax.set_xlabel('normalized O-F std. dev. (%)',fontsize=fontsize)
+                            else:
+                                ax.set_xlabel('normalized rms O-F (%)',fontsize=fontsize)
                     else:
                         profile=df[f'{stats}_{exp}'].values
                         if obs == 'gps' and gpsonalt:
@@ -229,15 +290,17 @@ def plot_vprofile(dfin,obsvars,expids,region,stats='rms',gpsonalt=True,RH=True,
                         else:
                             tprofile=profile[::-1]
                         ax.plot(tprofile, a, marker='o', label=tlabel, color=mc[e], mfc=mc[e], mec=mc[e],
-                                ls=tls,linewidth=2.0, alpha=alpha) 
+                                ls=tls,linewidth=lw, alpha=alpha) 
                         if e == 0:
                             if stats == 'rms':
-                                ax.set_xlabel(f'rms of OmF {unit}')
+                                ax.set_xlabel(f'rms of OmF {unit}',fontsize=fontsize)
+                            elif stats == 'std':
+                                ax.set_xlabel(f'std of OmF {unit}',fontsize=fontsize)
                             elif stats == 'bias':
-                                plt.vlines(0.,a[0],a[-1],colors='k',linestyles='-',linewidth=2.0,label=None)
+                                plt.vlines(0.,a[0],a[-1],colors='k',linestyles='-',linewidth=lw,label=None)
                                 ax.set_xlabel(f'OmF bias {unit}')
                             else:
-                                ax.set_xlabel(f'mean observation count')
+                                ax.set_xlabel(f'mean observation count',fontsize=fontsize)
     
                 profcount = df[f'counts_{expids[0]}'].values
                 if obs == 'gps' and gpsonalt:
@@ -260,35 +323,45 @@ def plot_vprofile(dfin,obsvars,expids,region,stats='rms',gpsonalt=True,RH=True,
                             break
                         j+=1
 
-                if stats == 'rms' and norm_by_cntl and plotcount:
+                if (stats == 'rms' or stats == 'std') and norm_by_cntl and plotcount:
                     ax2 = ax.twiny()
                     color = 'tab:gray'
-                    ax2.set_xlabel('count', color = color)
+                    ax2.set_xlabel('count', color = color, fontsize=fontsize)
                     profile=df[f'counts_{expids[0]}'].values 
                     if obs == 'gps' and gpsonalt:
                         ax2.plot(profile, a, 'k-', label='counts', linewidth=2.0, alpha=alpha)
                     else:
                         ax2.plot(profile[::-1], a, 'k-', label='counts', linewidth=2.0, alpha=alpha)
                     ax2.tick_params(axis ='x', labelcolor = color)
-    
-                ax.legend(frameon=False,fontsize='small',numpoints=1,
-                          handletextpad=1.0,borderpad=0.0)
+
+                if (len(obsvars) == 1 or obs == "amv") and pltlegend:
+                    ax.legend(frameon=False,fontsize='small',numpoints=1,
+                              handletextpad=1.0,borderpad=0.0)
              
                 if obs == 'gps' and gpsonalt:
-                    ax.yaxis.set_ticks(a[::3])
-                    ax.yaxis.set_ticklabels(yindex[::3])
+                    ax.yaxis.set_ticks(yindex[::3])
+                    ax.yaxis.set_ticklabels(ylb[::3])
                 else:
-                    ax.yaxis.set_ticks(a)
-                    ax.yaxis.set_ticklabels(yindex[::-1])
+                    ax.yaxis.set_ticks(yindex)
+                    ax.yaxis.set_ticklabels(ylb)
+                plt.ylim(yindex[0]+0.25,yindex[-1])
+
                 if obs == 'gps' and gpsonalt:
-                    ax.set_ylabel('Impact height (km)',fontsize=12)
+                    ax.set_ylabel('Impact height (km)',fontsize=fontsize)
                 else:
-                    ax.set_ylabel('Pressure (hPa)',fontsize=12)
-                #if ytop > 0:
-                #    plt.ylim(top=ytop)
-                plt.title(f'{obs} {region}',fontsize='large')
+                    ax.set_ylabel('Pressure (hPa)',fontsize=fontsize)
+                plt.title(f'{obslabel} {subtitle}',fontsize=fontsize+2)
             else:
                 nempty += 1
+
+        if pltplabel:
+            ax.text(0.015, 1.05, plabel,
+                    verticalalignment='bottom', horizontalalignment='center',
+                    transform=ax.transAxes,
+                    color='black', fontsize=fontsize+2)
+
+        plt.xticks(fontsize=fontsize)
+        plt.yticks(fontsize=fontsize)
 
     if nempty == len(obsvars):
         fig = None
@@ -418,6 +491,11 @@ def plot_vprofile_sprd(dfobs,exps,obsvars,region,gpsonalt=True,mode='fit',plotRu
         else:
             plt.ylabel('Pressure (hPa)',fontsize=12)
         plt.title(f'{obs} {region}')
+
+        ax.text(0.015, 1.05, plabel,
+                verticalalignment='bottom', horizontalalignment='center',
+                transform=ax.transAxes,
+                color='black', fontsize=fontsize+2)
 
     fig.tight_layout()
 

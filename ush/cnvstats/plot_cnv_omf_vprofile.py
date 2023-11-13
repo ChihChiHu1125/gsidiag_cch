@@ -8,9 +8,9 @@ import pandas as pd
 import datetime
 import scipy.stats as st
 
-sys.path.append('./lib')
+sys.path.append('/scratch2/GFDL/gfdlscr/Mingjing.Tong/gsidiag/ush/cnvstats/lib')
 import plot_cnvstats as plib
-sys.path.append('../../lib')
+sys.path.append('/scratch2/GFDL/gfdlscr/Mingjing.Tong/gsidiag/lib')
 import read_ncdiag as rlib
 import general_lib as glib
 
@@ -33,9 +33,13 @@ def mean_confidence_interval(data, confidence=0.95):
 def statsvprofile(dfinput,obs,eid,cycle):
     """ compute OmF rms and bias """
 
-    if obs == 'gps' and gpsonalt:
-        tbot = hbot
-        ttop = htop
+    if obs == 'gps':
+        if gpsonalt:
+            tbot = hbot
+            ttop = htop
+        else:
+            tbot = pbotg
+            ttop = ptopg
     elif obs == 'q':
         ttop = ptopq
         tbot = pbotq
@@ -85,15 +89,15 @@ def statsvprofile(dfinput,obs,eid,cycle):
                     if obs == 'uv' or obs == 'amv' or obs =='scrm':
                         windomf = np.sqrt(np.square(uomf) + np.square(vomf))
                         spdb = np.sqrt(uobs*uobs+vobs*vobs)-np.sqrt(uges*uges+vges*vges)
-                        #vstats['std'] = np.std(windomf)
+                        vstats['std'] = np.std(windomf)
                         vstats['bias'] = np.mean(spdb)
                         vstats['rms'] = np.sqrt(np.mean(windomf*windomf))
                     else:
-                        #vstats['std'] = np.std(sarray)
+                        vstats['std'] = np.std(sarray)
                         vstats['bias'] = np.mean(sarray)
                         vstats['rms'] = np.sqrt(np.mean(sarray*sarray))
                 else:
-                    #vstats['std'] = np.nan
+                    vstats['std'] = np.nan
                     vstats['bias'] = np.nan
                     vstats['rms'] = np.nan
                 vstats['counts'] = df.shape[0]
@@ -126,7 +130,7 @@ def compute_rmsnorm_bias(dfin):
 
     df = dfin.reorder_levels(['exp', 'region', 'cycle', 'pltlev'])
     pdlist=[]
-    for stats in ['rms','bias','counts']:
+    for stats in ['rms','std','bias','counts']:
         cntldf = df.loc[exps[0],[stats]]
         if stats == 'bias' or stats == 'counts' or not norm_by_cntl:
             mean_exp = cntldf.groupby(level=['region','pltlev']).mean().rename(columns={stats: f'{stats}_{exps[0]}'})
@@ -139,13 +143,13 @@ def compute_rmsnorm_bias(dfin):
                 expdf = df.loc[f'{exp}',[stats]]
                 #print ('expdf')
                 #print (expdf.to_string())
-                if stats == 'rms' and norm_by_cntl:
+                if (stats == 'rms' or stats == 'std') and norm_by_cntl:
                     normdf = expdf.div(cntldf,axis=1,level=['region','cycle','pltlev'])
                     #print ('normdf')
                     #print (normdf.to_string())
                 vars={}
                 if ncyc >= 12:
-                    if stats == 'rms' and norm_by_cntl:
+                    if (stats == 'rms' or stats == 'std') and norm_by_cntl:
                         tmp = normdf.groupby(level=['region','pltlev']).apply(mean_confidence_interval).reset_index(name=exp)
                         vars['region'] = np.array(tmp['region'].values)
                         vars['pltlev'] = np.array(tmp['pltlev'].values)
@@ -155,7 +159,7 @@ def compute_rmsnorm_bias(dfin):
                     else:
                         mean_exp = expdf.groupby(level=['region','pltlev']).mean().rename(columns={stats: f'{stats}_{exp}'})
                 else:
-                    if stats == 'rms' and norm_by_cntl:
+                    if (stats == 'rms' or stats == 'std') and norm_by_cntl:
                         mean_exp = 100. * normdf.groupby(level=['region','pltlev']).mean().rename(columns={stats: f'{stats}_{exp}'})
                     else:
                         mean_exp = expdf.groupby(level=['region','pltlev']).mean().rename(columns={stats: f'{stats}_{exp}'})
@@ -169,7 +173,8 @@ def main():
 
     """ plot vertical profile of convstats using observations assimilated in all experiments """
 
-    global pbot, ptop, pbotq, ptopq, hbot, htop, exps, RH4q, regions, gpsonalt, norm_by_cntl
+    global exps, RH4q, regions, gpsonalt, norm_by_cntl
+    global pbot, ptop, pbotq, ptopq, pbotg, ptopg, hbot, htop
 
     """ ##################### """
     """ ### do not change ### """
@@ -201,14 +206,17 @@ def main():
 
     """ define pressure level to plot vertical profile """
     # test purpose
-    #ptop=np.array([1000.,900.,800.,600.,400.,300.,250.,200.,150.,100.,50.,0.])
-    #pbot=np.array([1200.,1000.,900.,800.,600.,400.,300.,250.,200.,150.,100.,2000.])
+    #ptopg=np.array([1000.,900.,800.,600.,400.,300.,250.,200.,150.,100.,50.,0.])
+    #pbotg=np.array([1200.,1000.,900.,800.,600.,400.,300.,250.,200.,150.,100.,2000.])
 
-    ptop=np.array([1000.,900.,800.,600.,400.,300.,250.,200.,150.,100.,50.,30.,20.,10.,5.,3.,1.,0.])
-    pbot=np.array([1200.,1000.,900.,800.,600.,400.,300.,250.,200.,150.,100.,50.,30.,20.,10.,5.,3.,1.])
+    ptopg=np.array([1000,900, 800,600,400,300,250,200,150,100,50, 30,20,10,5, 3,1,0])
+    pbotg=np.array([1200,1000,900,800,600,400,300,250,200,150,100,50,30,20,10,5,3,1])
 
-    ptopq=np.array([1000.,950.,900.,850.,800.,700.,600.,500.,400.,300.,200.,100.])
-    pbotq=np.array([1200.,1000.,950.,900.,850.,800.,700.,600.,500.,400.,300.,200.])
+    ptop=np.array([1000,900, 800,600,400,300,250,200,150,100,50, 30,20,10,5, 1])
+    pbot=np.array([1200,1000,900,800,600,400,300,250,200,150,100,50,30,20,10,5])
+
+    ptopq=np.array([1000,950,  900,850,800,700,600,500,400,300,200,100])
+    pbotq=np.array([1200,1000.,950,900,850,800,700,600,500,400,300,200])
 
     hbot=np.arange(0.5,50.5,1.0)
     htop=hbot+1.0
@@ -227,27 +235,50 @@ def main():
     os.makedirs(fighome, exist_ok=True)
 
     """ ### experiment setup ### """
-    expids={'gfs': 'v16p2_C192d',
-            'shield_replay4d': 's2022_C192_expv16rp4d',
-            'shield_edmf1_replay4d': 's2022_C192_edmfdf_expv16rp4d',
-            'shield_cntl': 's2022_C192_v2',
-            'shield_edmf1': 's2022_C192_v2p5_emdfdf',
-            'shield_cntl_mpens': 's2022_C192_v2p5_edmfens',
-            'shield_edmf1_mpens': 's2022_C192_v2p5_edmf1ens0'}
-    exps=['gfs','shield_replay4d','shield_cntl','shield_edmf1','shield_cntl_mpens','shield_edmf1_mpens']
+    expids={'gfsexp': 'v16p2_C192d',
+            'replay': 's2022_C192_expv16rp4d',
+            'edmf1_replay': 's2022_C192_edmfdf_expv16rp4d',
+            'da_cntl': 's2022_C192_v2',
+            'da_edmf1': 's2022_C192_v2p5_emdfdf',
+            'da_cntl_dedmfens': 's2022_C192_v2p5_edmfens',
+            'da_edmf1_dedmfens': 's2022_C192_v2p5_edmf1ens0',
+            'da_edmf1_dedmfens_Rcov': 's2022_C192_v2p5_edmf1ens0_Rcov',
+            'HL_1.25': 's2022_C192_edmf0ens1_RcovhliasiR1p25',
+            'HL_1.5': 's2022_C192_edmf0ens1_RcovhliasiR1p5',
+            'HL_1.75': 's2022_C192_edmf0ens1_RcovhliasiR1p75',
+            'D_1.5': 's2022_C192_edmf0ens1_RcovdiasiR1p5',
+            'D_1.5_QCold': 's2022_C192_edmf0ens1_RcovdiasiR1p5_QCold',
+            'D_1.75': 's2022_C192_edmf0ens1_RcovdiasiR1p75',
+            'D_1.5_cch': 's2022_C192_edmf0ens1_RcovdiasiR1p5_cloud2',
+            'D_2.0_cch': 's2022_C192_edmf0ens1_RcovdiasiR2p0_cloud2',
+            'D_1.5_cch_QCold': 's2022_C192_edmf0ens1_RcovdiasiR1p5_cloud2_qc1',
+            'D_d1.5_cch': 's2022_C192_edmf0ens1_RcovdiasiD1p5_cloud2',
+            'D_d1.75_cch': 's2022_C192_edmf0ens1_RcovdiasiD1p75_cloud2',
+            'D_1.75_QCold': 's2022_C192_edmf0ens1_RcovdiasiR1p75_QCold',
+            'D_1.75_cris': 's2022_C192_edmf0ens1_RcovdcrisR1p75',
+            'D_1.75_cris_QCold': 's2022_C192_edmf0ens1_RcovdcrisR1p75_QCold',
+            'D_2.0_cris': 's2022_C192_edmf0ens1_RcovdcrisR2p0',
+            'D_2.0_cris_QCold': 's2022_C192_edmf0ens1_RcovdcrisR2p0_QCold',
+            'D_2.5_cris': 's2022_C192_edmf0ens1_RcovdcrisR2p5',
+            'D_2.5_cris_it2': 's2022_C192_edmf0ens1_RcovdcrisR2p5_it2'
+            }
+    expstr='_EXPS'
+    exps=expstr.split('-')
+    sdate=datetime.datetime(_SYYYY,_SMM,_SDD,_SHH)
+    edate=datetime.datetime(_EYYYY,_EMM,_EDD,_EHH)
+    delta = datetime.timedelta(hours=_DELTAT)
    
-    sdate=datetime.datetime(2022,6,24,0)
-    edate=datetime.datetime(2022,7,31,0)
-    delta = datetime.timedelta(hours=6)
-
     """ ### observation type ### """
-    # aircraft UV: [230,231,233], T,Q: [130,131,133]
-    # recon: UV: 232, T,Q: 132
-    # rawwinsonde: UV: 220, T,Q: 120
-    #obsvars=['uv','t','q','gps','amv']
-    #obsplttyp={'uv': [230,231,232,233], 't': [130,131,132,133], 'q': [130,131,132,133]}
+    """ aircraft UV: [230,231,233], T,Q: [130,131,133]
+        recon: UV: 232, T,Q: 132 """
+    #obsplttyp={'uv': [230,231,232,233,234,235,236], 't': [130,131,132,133,134,135,136], 'q': [130,131,132,133,134,135,136]}
+    """ rawwinsonde: UV: 220, T,Q: 120 """
+    #obsplttyp={'uv': [220], 't': [120], 'q': [120]}
+    """ all conventional without AMV """
+    #obsplttyp={'uv': [220,221,223,229,230,231,232,233,234,235,236,280,282,289,290], 't': [120,132,180,182], 'q': [120,132,180,182]}
+    """ other options """
+    obsplttyp={'uv': 'all', 't': 'all', 'q': 'all'}
     #obsplttyp={'uv': '<=229', 't': '<=120', 'q': '<=120'}
-    #obsplttyp={'uv': [220], 't': [120], 'q': [120]} 
     #obsplttyp={'uv': 'nonaircraft', 't': 'nonaircraft', 'q': 'nonaircraft'}
     obsvars=['gps']
     RH4q=True
@@ -263,13 +294,16 @@ def main():
     savecsv=True
 
     """ ### plot options ### """
-    #pltytop=35.0
     pltytop=None
+    plotrms=True
+    plotstd=True
+    plotbias=True
     plotcount=True
     plotcountwrms=False
-    #mc=['k', 'b', 'r', 'g', 'm','c','y']
+    pltlegend=True
+    mc=['k', 'r', 'b', 'g', 'm','c','y']
     #mc=['k', 'r', 'g', 'm','c','y']
-    mc=['b', 'r', 'g', 'm','c','y']
+    #mc=['b', 'r', 'g', 'm','c','y']
 
     norm_by_cntl=True
     sameassimobs=True
@@ -371,7 +405,6 @@ def main():
                     csvfile=f'{rdcsvdir}/cnvstats_{obs}{suffix}.csv'
                 print (f'read data from {csvfile}')
                 dfloop[loop]=pd.read_csv(csvfile).set_index(['region','pltlev'])
-                print (dfloop[loop])
             else:
                 """ 3. cycle loop """
                 cycpdlist=[]; cyclist=[]
@@ -425,7 +458,7 @@ def main():
     
                         print ('subset observation types')
                         atypes=tmpdf['obstype'].unique().tolist()
-                        print (f'initial {obs} types ', sorted(atypes))
+                        print (f'initial obs types ', sorted(atypes))
     
                         """ specific data types """
                         if obs == 'uv' and obsplttyp['uv'] != 'all':
@@ -531,6 +564,8 @@ def main():
                     for e, eid in enumerate(exps):
                         print (eid)
                         tmp = statsvprofile(dfexp[e],obs,eid,cycdate)
+                        pd.set_option('display.max_columns', None)
+                        print (tmp)
                         if tmp is not None:
                             tmpstats.append(tmp)
                     if len(tmpstats) > 0:
@@ -560,32 +595,60 @@ def main():
 
     print ('starts to plot')
     for region in regions:
-        print (f'plot {region} OmF rms vertical profiles')
-        fig = plib.plot_vprofile(dfobs,obsvars,exps,region,stats='rms',gpsonalt=gpsonalt,RH=RH4q,
-                                 plotcount=plotcountwrms,pltytop=pltytop,colorlist=mc,plotanl=plotanl,
-                                 norm_by_cntl=norm_by_cntl)
-        if fig is not None:
-            figs.append(fig)
-            if 'gps' in obsvars and gpsonalt:
-                fignames.append(f'{fprefix}{fprefix2}_rms_{region}{otype}_gpsonalt')
-            else: 
-                fignames.append(f'{fprefix}{fprefix2}_rms_{region}{otype}')
-            print (fignames)
+        if titlewrg:
+            stitle=region
         else:
-            print (f'no {obs} data available for {region}')
-
-        print ('plot OmF bias vertical profiles')
-        fig = plib.plot_vprofile(dfobs,obsvars,exps,region,stats='bias',gpsonalt=gpsonalt,RH=RH4q,
-                                 pltytop=pltytop,colorlist=mc,plotanl=plotanl,
-                                 norm_by_cntl=False)
-        if fig is not None:
-            figs.append(fig)
-            if 'gps' in obsvars and gpsonalt:
-                fignames.append(f'{fprefix}_bias_{region}{otype}_gpsonalt')
+            stitle=''
+        if plotrms:
+            print (f'plot {region} OmF rms vertical profiles')
+            fig = plib.plot_vprofile(dfobs,obsvars,exps,region,pbot,pbotq,pbotg,hbot,
+                                     stats='rms',gpsonalt=gpsonalt,RH=RH4q,
+                                     plotcount=plotcountwrms,pltytop=pltytop,
+                                     colorlist=mc,plotanl=plotanl,subtitle=stitle,
+                                     norm_by_cntl=norm_by_cntl,pltlegend=pltlegend)
+            if fig is not None:
+                figs.append(fig)
+                if 'gps' in obsvars and gpsonalt:
+                    fignames.append(f'{fprefix}{fprefix2}_rms_{region}{otype}_gpsonalt')
+                else: 
+                    fignames.append(f'{fprefix}{fprefix2}_rms_{region}{otype}')
+                print (fignames)
             else:
-                fignames.append(f'{fprefix}_bias_{region}{otype}')
-        else:
-            print (f'no data available for {region}')
+                print (f'no {obs} data available for {region}')
+
+        if plotstd:
+            print (f'plot {region} OmF std dev vertical profiles')
+            fig = plib.plot_vprofile(dfobs,obsvars,exps,region,pbot,pbotq,pbotg,hbot,
+                                     stats='std',gpsonalt=gpsonalt,RH=RH4q,
+                                     plotcount=plotcountwrms,pltytop=pltytop,
+                                     colorlist=mc,plotanl=plotanl,subtitle=stitle,
+                                     norm_by_cntl=norm_by_cntl,pltlegend=pltlegend)
+            if fig is not None:
+                figs.append(fig)
+                if 'gps' in obsvars and gpsonalt:
+                    fignames.append(f'{fprefix}{fprefix2}_std_{region}{otype}_gpsonalt')
+                else:
+                    fignames.append(f'{fprefix}{fprefix2}_std_{region}{otype}')
+                print (fignames)
+            else:
+                print (f'no {obs} data available for {region}')
+
+
+        if plotbias:
+            print ('plot OmF bias vertical profiles')
+            fig = plib.plot_vprofile(dfobs,obsvars,exps,region,pbot,pbotq,pbotg,hbot,
+                                     stats='bias',gpsonalt=gpsonalt,RH=RH4q,
+                                     pltytop=pltytop,colorlist=mc,plotanl=plotanl,
+                                     norm_by_cntl=False,pltlegend=pltlegend,
+                                     subtitle=stitle)
+            if fig is not None:
+                figs.append(fig)
+                if 'gps' in obsvars and gpsonalt:
+                    fignames.append(f'{fprefix}_bias_{region}{otype}_gpsonalt')
+                else:
+                    fignames.append(f'{fprefix}_bias_{region}{otype}')
+            else:
+                print (f'no data available for {region}')
 
         if plotcount:
             print ('plot count vertical profiles')
@@ -593,9 +656,10 @@ def main():
                 for different model, because pressure level is computed from interface pressure
                 based on impact height, so data count can be slightly different for different 
                 model, even though sameassimobs is True """
-            fig = plib.plot_vprofile(dfobs,obsvars,exps,region,stats='counts',gpsonalt=gpsonalt,RH=RH4q,
+            fig = plib.plot_vprofile(dfobs,obsvars,exps,region,pbot,pbotq,pbotg,hbot,
+                                     stats='counts',gpsonalt=gpsonalt,RH=RH4q,
                                      pltytop=pltytop,colorlist=mc,plotanl=plotanl,
-                                     norm_by_cntl=False)
+                                     norm_by_cntl=False,subtitle=stitle)
             if fig is not None:
                 figs.append(fig)
                 if 'gps' in obsvars and gpsonalt:
@@ -604,7 +668,6 @@ def main():
                     fignames.append(f'{fprefix}_count_{region}{otype}')
             else:
                 print (f'no data available for {region}')
-
 
     if save_figure:
         print (f'save figures to {figdir}')
