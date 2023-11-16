@@ -11,13 +11,11 @@ set -x
 #expids="cntl-D_1.5-D_1.5_QCold-D_1.75-D_1.75_QCold"
 #expids="cntl-D_1.75_cris-D_1.75_cris_QCold-D_2.0_cris-D_2.0_cris_QCold-D_2.5_cris"
 #expids="gfs-cntl_replay4d-shield_cntl-shield_cntl_dpens-edmf1_replay4d-shield_edmf1-shield_edmf1_dpens"
-expids="gfsexp-da_cntl-da_edmf1-da_cntl_dedmfens-da_edmf1_dedmfens-replay"
-#expids="da_edmf1_dedmfens-da_edmf1_dedmfens_Rcov"
-#SDATE=2022062000
-#EDATE=2022073118
-SDATE=2022062006
-EDATE=2022062006
-#EDATE=2022082318
+#expids="gfsexp-da_cntl-da_edmf1-da_cntl_dedmfens-da_edmf1_dedmfens-replay"
+expids="da_edmf1_dedmfens-da_edmf1_dedmfens_Rcov"
+SDATE=2022062000
+EDATE=2022073118
+EDATE=2022082318
 delta=6
 instrs="uv-t-q-gps-amv"
 READCSV=False
@@ -27,8 +25,7 @@ RGINTITLE=False
 
 if [[ "$READCSV" == False ]]; then
   echo "compute stats fro individual observations"
-  #for instr in uv t q gps amv; do
-  for instr in q; do
+  for instr in uv t q gps amv; do
     plotid=${instr}_${expids}_${SDATE}-${EDATE}-${delta}
     PLEGEND=False
     

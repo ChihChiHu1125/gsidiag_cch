@@ -330,10 +330,10 @@ def plot_omf_std_normalized(dfin,region,instrlist,pltlegend=True,rgidintitle=Tru
                     ya = a
                 ci = None
             if ci is None:
-                ax.plot(stdnorm, ya, marker='o', label=exp, color=mc[e1], mfc=mc[e1], mec=mc[e1],
+                ax.plot(stdnorm, ya, marker='o', label=lgdlbl[exp], color=mc[e1], mfc=mc[e1], mec=mc[e1],
                         linewidth=lw, alpha=alpha)
             else:
-                ax.errorbar(stdnorm, ya, xerr=ci, label=exp, color=mc[e1], linewidth=lw,
+                ax.errorbar(stdnorm, ya, xerr=ci, label=lgdlbl[exp], color=mc[e1], linewidth=lw,
                             elinewidth=lw)
 
         ax.vlines(100.0,a[0],a[-1],colors='k',linestyles='--',linewidth=lw,label=None) 
@@ -377,7 +377,8 @@ def main():
         So, add errinv to further exclude observations out of range 
         that are not detected by qc mark """
       
-    global instruments, exps, mc, alpha, regions, sfctypes, wvnummap, pannellabel
+    global instruments, exps, mc, alpha, regions, sfctypes, wvnummap
+    global pannellabel, lgdlbl
 
     statvars = {'lat': 'Latitude', 'lon': 'Longitude', 'time': 'Obs_Time', 
                 'channel': 'Channel_Index','scana': 'Scan_Position',
@@ -387,7 +388,7 @@ def main():
                 'errinv': 'Inverse_Observation_Error'}
 
     mergeon = ['lat','lon','time','channel','scana','fwater','fland']
-    idxlist = ['lat','lon','time','channel','scana']
+    idxlist = ['sensor','lat','lon','time','channel','scana']
     mc = ['k', 'r', 'b', 'g', 'm','c','y']
     alpha = 0.8
 
@@ -419,12 +420,19 @@ def main():
             'D_2.0_QCold': 's2022_C192_edmf0ens1_RcovdcrisR2p0_QCold',
            }
 
+    lgdlbl={'gfsexp': 'GFS_DA', 
+            'da_cntl': 'DA_CNTL',
+            'da_edmf1': 'DA_EDMF1', 
+            'da_cntl_dedmfens': 'DA_CNTL_DEDMFENS',
+            'da_edmf1_dedmfens': 'DA_EDMF1_DEDMFENS',
+            'da_edmf1_dedmfens_Rcov': 'DA_EDMF1_EEDMFENS_RCOV'}
+
     expstr='_EXPS'
     exps=expstr.split('-')
     sdate=datetime.datetime(_SYYYY,_SMM,_SDD,_SHH)
     edate=datetime.datetime(_EYYYY,_EMM,_EDD,_EHH)
     delta = datetime.timedelta(hours=_DELTAT)
-    allowmissingcycle = True
+    allowmissingcycle = False
 
     """ observation setup """
     instrstr='_INSTR'
@@ -569,8 +577,12 @@ def main():
                             channel_use = ch_use[e]
                         else:
                             channel_use = list(set(channel_use) & set(ch_use[e])) 
-              
+                
+                    skipsensor=False 
                     for e, exp in enumerate(exps):
+                        if skipsensor:
+                            print (exp, f'skip {sensor}')
+                            continue
                         datadir='%s/%s/%s'%(datahome,instr,expids[exp]) 
                         ncdiag = os.path.join(datadir,fname) 
                         print ('ncdiag: ', ncdiag)
@@ -583,47 +595,50 @@ def main():
 
                         # subset all assimilated channels
                         tmpdf = tmp.loc[ (tmp['channel'].isin(channel_use)) ].reset_index(drop=True)
-                        print ('assimilated channels ', tmpdf.shape[0])
+                        assimchcount=tmpdf.shape[0]
+                       
+                        print ('all obs of assimilated channels ', tmpdf.shape[0])
+                        if assimchcount == 0:
+                            print (f'no channels are assimilated for {sensor}')
+                            skipsensor=True
+                            continue
+
                         # subset assimilated observation
                         tmp = tmpdf.loc[ (tmpdf['qcmark'] == 0.) & tmpdf['errinv'] > 0. ].reset_index(drop=True)
+
                         sublist=mergeon+['omf']
                         tmp = tmp[sublist]
                         print ('assimilated obs ', tmp.shape[0])
-                     
+                        tmpglb = tmp.set_index(mergeon)
+                        tmpglb.columns = ['{}{}'.format(c, f'_{exp}') for c in tmpglb.columns]
+                        tmp = tmpglb.drop_duplicates()
+                        print ('after drop duplicates', tmp.shape[0])
                         if e == 0:
                             dfexp = tmp
                         else:
-                            if e == 1:
-                                dfexp = dfexp.merge(tmp, how='inner', on=mergeon,
-                                                    suffixes=(f'_{exps[0]}', f'_{exp}'))
-                            else:
-                                tmp.columns = ['{}{}'.format(c, '' if c in mergeon else f'_{exp}')
-                                               for c in tmp.columns]
-                                dfexp = dfexp.merge(tmp, how='inner', on=mergeon)
+                            dfexp = dfexp.join(tmp, how='inner')
                     
-                    print ('inner merged obs ', dfexp.shape[0])    
-
-                    senpdlist.append(dfexp)
-                    senlist.append(sensor)
+                    if not skipsensor:
+                        print (f'inner merged {sensor} obs ', dfexp.shape[0])
+                        senpdlist.append(dfexp)
+                        senlist.append(sensor)
 
                 """ concat stats from sensors for the instrument """
-                dfsen =  pd.concat(senpdlist, keys=senlist, names=['sensor', 'Row ID'])
-                #dfsen =  pd.concat(senpdlist, keys=senlist, names=['sensor'])
-                #dfsen = dfsen.set_index(mergeon,append=True).reset_index(level='Row ID', drop=True)
-
+                dfsen =  pd.concat(senpdlist, keys=senlist, names=['sensor'])
+                dfsen.reset_index(inplace=True)
                 print (f'compute {cycdate} std and bias')
                 rglist=[]; rgpdlist=[]
                 for region in regions:
                     if region == 'NH':
-                        dftmp = dfsen.loc[ (dfsen['lat'] > 25.0) ].reset_index(level='Row ID', drop=True)
+                        dftmp = dfsen.loc[ (dfsen['lat'] > 25.0) ].reset_index(drop=True)
                     elif region == 'SH':
-                        dftmp = dfsen.loc[ (dfsen['lat'] < -25.0) ].reset_index(level='Row ID', drop=True)
+                        dftmp = dfsen.loc[ (dfsen['lat'] < -25.0) ].reset_index(drop=True)
                     elif region == 'TR':
-                        dftmp = dfsen.loc[ (dfsen['lat'] <= 25.0) & (dfsen['lat'] >= -25.0) ].reset_index(level='Row ID', drop=True)
+                        dftmp = dfsen.loc[ (dfsen['lat'] <= 25.0) & (dfsen['lat'] >= -25.0) ].reset_index(drop=True)
                     else:
-                        dftmp = dfsen.reset_index(level='Row ID', drop=True)
+                        dftmp = dfsen.reset_index(drop=True)
                     tmp = dftmp.drop(['fwater','fland'],axis=1)
-                    tmp = tmp.set_index(idxlist,append=True)
+                    tmp.set_index(idxlist,inplace=True)
                     """ now the columns are omf of each experiment """ 
                     dfstd = tmp.groupby(['channel']).std().rename(columns=stdnamemap)
                     dfbias = tmp.groupby(['channel']).mean().rename(columns=biasnamemap)
@@ -631,16 +646,16 @@ def main():
                     dfstats = pd.concat([dfstd,dfbias,dfcount], axis=1)
                     rglist.append(region)
                     rgpdlist.append(dfstats)
+
                 for stype in sfctypes:
                     if stype == 'sea':
-                        dftmp = dfsen.loc[ (dfsen['fwater'] >= 0.99) ].reset_index(level='Row ID', drop=True)
+                        dftmp = dfsen.loc[ (dfsen['fwater'] >= 0.99) ].reset_index(drop=True)
                     elif stype == 'land':
-                        dftmp = dfsen.loc[ (dfsen['fland'] >= 0.99) ].reset_index(level='Row ID', drop=True)
+                        dftmp = dfsen.loc[ (dfsen['fland'] >= 0.99) ].reset_index(drop=True)
                     else:
                         print ('surface type not avaiable')
                     tmp = dftmp.drop(['fwater','fland'],axis=1)
-                    tmp = tmp.set_index(idxlist,append=True)
-
+                    tmp.set_index(idxlist,inplace=True)
                     dfstd = tmp.groupby(['channel']).std().rename(columns=stdnamemap)
                     dfbias = tmp.groupby(['channel']).mean().rename(columns=biasnamemap)
                     dfcount = tmp.groupby(['channel']).count().rename(columns=countnamemap)
