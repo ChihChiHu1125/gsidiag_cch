@@ -8,9 +8,10 @@ import pandas as pd
 import datetime
 import scipy.stats as st
 
-sys.path.append('/scratch2/GFDL/gfdlscr/Mingjing.Tong/gsidiag/ush/cnvstats/lib')
+USER = os.environ['USER']
+sys.path.append(f'/scratch2/GFDL/gfdlscr/{USER}/gsidiag/ush/cnvstats/lib')
 import plot_cnvstats as plib
-sys.path.append('/scratch2/GFDL/gfdlscr/Mingjing.Tong/gsidiag/lib')
+sys.path.append(f'/scratch2/GFDL/gfdlscr/{USER}/gsidiag/lib')
 import read_ncdiag as rlib
 import general_lib as glib
 
@@ -228,21 +229,23 @@ def main():
     """ ############################### """
 
     """ ### directory setup ### """
-    datahome = '/scratch2/GFDL/gfdlscr/Mingjing.Tong/scrub/cnvstats'
-    csvhome='/scratch2/GFDL/gfdlscr/Mingjing.Tong/gsidiag/ush/cnvstats/data'
+    rootdir = f'/scratch2/GFDL/gfdlscr/{USER}/gsidiag'
+    datahome = f'/scratch2/GFDL/gfdlscr/{USER}/scrub/cnvstats'
+    csvhome = f'{rootdir}/ush/cnvstats/data'
     os.makedirs(csvhome, exist_ok=True)
-    fighome = '/scratch2/GFDL/gfdlscr/Mingjing.Tong/gsidiag/ush/cnvstats/figures/OmFvprof'
+    fighome = f'{rootdir}/ush/cnvstats/figures/OmFvprof'
     os.makedirs(fighome, exist_ok=True)
 
     """ ### experiment setup ### """
-    expids={'gfsexp': 'v16p2_C192d',
-            'replay': 's2022_C192_expv16rp4d',
-            'edmf1_replay': 's2022_C192_edmfdf_expv16rp4d',
-            'da_cntl': 's2022_C192_v2',
-            'da_edmf1': 's2022_C192_v2p5_emdfdf',
-            'da_cntl_dedmfens': 's2022_C192_v2p5_edmfens',
-            'da_edmf1_dedmfens': 's2022_C192_v2p5_edmf1ens0',
-            'da_edmf1_dedmfens_Rcov': 's2022_C192_v2p5_edmf1ens0_Rcov',
+    expids={'GFS_DA': 'v16p2_C192d',
+            'REPLAY': 's2022_C192_expv16rp4d',
+            'REPLAY_EDMF1': 's2022_C192_edmfdf_expv16rp4d',
+            'DA_CNTL': 's2022_C192_v2',
+            'DA_EDMF0': 's2022_C192_edmf0',
+            'DA_EDMF1': 's2022_C192_v2p5_emdfdf',
+            'DA_CNTL_DEDMFENS': 's2022_C192_v2p5_edmfens',
+            'DA_EDMF1_DEDMFENS': 's2022_C192_v2p5_edmf1ens0',
+            'DA_EDMF1_DEDMFENS_RCOV': 's2022_C192_v2p5_edmf1ens0_Rcov',
             'HL_1.25': 's2022_C192_edmf0ens1_RcovhliasiR1p25',
             'HL_1.5': 's2022_C192_edmf0ens1_RcovhliasiR1p5',
             'HL_1.75': 's2022_C192_edmf0ens1_RcovhliasiR1p75',
@@ -263,13 +266,18 @@ def main():
             'D_2.5_cris_it2': 's2022_C192_edmf0ens1_RcovdcrisR2p5_it2'
             }
 
+    """ use different name for legend 
     lgdlbl={'gfsexp': 'GFS_DA',
             'replay': 'REPLAY',
+            'replay_edmf1': 'REPLAY_EDMF1',
             'da_cntl': 'DA_CNTL',
+            'da_cntl2': 'DA_CNTL2',
             'da_edmf1': 'DA_EDMF1',
             'da_cntl_dedmfens': 'DA_CNTL_DEDMFENS',
             'da_edmf1_dedmfens': 'DA_EDMF1_DEDMFENS',
-            'da_edmf1_dedmfens_Rcov': 'DA_EDMF1_EEDMFENS_RCOV'}
+            'da_edmf1_dedmfens_Rcov': 'DA_EDMF1_DEDMFENS_RCOV'}
+    """
+    lgdlbl=None
 
     expstr='_EXPS'
     exps=expstr.split('-')
@@ -284,9 +292,9 @@ def main():
     """ rawwinsonde: UV: 220, T,Q: 120 """
     #obsplttyp={'uv': [220], 't': [120], 'q': [120]}
     """ all conventional without AMV """
-    obsplttyp={'uv': [220,221,223,229,230,231,232,233,234,235,236,280,282,289,290], 't': 'all', 'q': 'all'}
+    #obsplttyp={'uv': [220,221,223,229,230,231,232,233,234,235,236,280,282,289,290], 't': 'all', 'q': 'all'}
     """ all conventional without AMV and aircraft T """
-    #obsplttyp={'uv': [220,221,223,229,230,231,232,233,234,235,236,280,282,289,290], 't': [120,132,180,182], 'q': 'all'}
+    obsplttyp={'uv': [220,221,223,229,230,231,232,233,234,235,236,280,282,289,290], 't': [120,132,180,182], 'q': 'all'}
     """ other options """
     #obsplttyp={'uv': '<=229', 't': '<=120', 'q': '<=120'}
     #obsplttyp={'uv': 'nonaircraft', 't': 'nonaircraft', 'q': 'nonaircraft'}
@@ -302,7 +310,7 @@ def main():
 
     """ dataframe read option """
     readcsv=_READCSV
-    rdexpdir=None
+    rdexpdir="_RDEXPDIR"
     savecsv=True
 
     """ ### plot options ### """
@@ -313,10 +321,9 @@ def main():
     plotcount=True
     plotcountwrms=False
     pltlegend=_PLEGEND
+    pltplabel=_PANELLABE
     titlewrg=_RGINTITLE
     mc=['k', 'r', 'b', 'g', 'm','c','y']
-    #mc=['k', 'r', 'g', 'm','c','y']
-    #mc=['b', 'r', 'g', 'm','c','y']
 
     norm_by_cntl=True
     sameassimobs=_SAMEOBS
@@ -364,7 +371,7 @@ def main():
 
     figdir=f'{fighome}/{estring}'
     csvdir=f'{csvhome}/{estring}'
-    if rdexpdir is not None:
+    if rdexpdir != "None":
         rdcsvdir=f'{csvhome}/{rdexpdir}'
     else:
         rdcsvdir=csvdir
@@ -615,7 +622,8 @@ def main():
                                      lgdlbl=lgdlbl,stats='rms',gpsonalt=gpsonalt,RH=RH4q,
                                      plotcount=plotcountwrms,pltytop=pltytop,
                                      colorlist=mc,plotanl=plotanl,subtitle=stitle,
-                                     norm_by_cntl=norm_by_cntl,pltlegend=pltlegend)
+                                     norm_by_cntl=norm_by_cntl,pltlegend=pltlegend,
+                                     pltplabel=pltplabel)
             if fig is not None:
                 figs.append(fig)
                 if 'gps' in obsvars and gpsonalt:
@@ -631,7 +639,8 @@ def main():
                                      lgdlbl=lgdlbl,stats='std',gpsonalt=gpsonalt,RH=RH4q,
                                      plotcount=plotcountwrms,pltytop=pltytop,
                                      colorlist=mc,plotanl=plotanl,subtitle=stitle,
-                                     norm_by_cntl=norm_by_cntl,pltlegend=pltlegend)
+                                     norm_by_cntl=norm_by_cntl,pltlegend=pltlegend,
+                                     pltplabel=pltplabel)
             if fig is not None:
                 figs.append(fig)
                 if 'gps' in obsvars and gpsonalt:
@@ -649,7 +658,7 @@ def main():
                                      lgdlbl=lgdlbl,stats='bias',gpsonalt=gpsonalt,RH=RH4q,
                                      pltytop=pltytop,colorlist=mc,plotanl=plotanl,
                                      norm_by_cntl=False,pltlegend=pltlegend,
-                                     subtitle=stitle)
+                                     pltplabel=pltplabel,subtitle=stitle)
             if fig is not None:
                 figs.append(fig)
                 if 'gps' in obsvars and gpsonalt:
@@ -668,7 +677,8 @@ def main():
             fig = plib.plot_vprofile(dfobs,obsvars,exps,region,pbot,pbotq,pbotg,hbot,
                                      lgdlbl=lgdlbl,stats='counts',gpsonalt=gpsonalt,RH=RH4q,
                                      pltytop=pltytop,colorlist=mc,plotanl=plotanl,
-                                     norm_by_cntl=False,subtitle=stitle)
+                                     norm_by_cntl=False,pltlegend=pltlegend,
+                                     pltplabel=pltplabel,subtitle=stitle)
             if fig is not None:
                 figs.append(fig)
                 if 'gps' in obsvars and gpsonalt:
