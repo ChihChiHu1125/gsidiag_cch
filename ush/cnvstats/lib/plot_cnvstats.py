@@ -131,14 +131,74 @@ def mean_confidence_interval(data, confidence=0.95):
 
     return [m, h]
 
+def obs_attributes(obs,pbot,pbotq,pbotg,hbot,pltytop=None,
+                   gpsonalt=False,RH=True):
+    """ get observation atttributes """
+    plabel=''
+    obslabel=obs
+    yb=pbot.tolist()
+    if obs == 'q':
+        if RH:
+            unit='%'
+        else:
+            unit='kg/kg'
+        yb=pbotq.tolist()
+        plabel='(c)'
+        obslabel='Sp. Humidity'
+        if pltytop is None: opltytop=200
+    elif obs[0] == 'q':
+        if not wp:
+            unit='$10^{-5} kg/kg$'
+        else:
+            unit='$kg/m^2$'
+        yb=pbotq.tolist()
+        if pltytop is None: opltytop=200
+    elif obs[0] == 't':
+        unit='K'
+        plabel='(b)'
+        obslabel='Temperature'
+        if pltytop is None: opltytop=5
+    elif obs == 'uv':
+        unit='m/s'
+        plabel='(a)'
+        obslabel='Conventional winds'
+        if pltytop is None: opltytop=5
+    elif obs == 'amv':
+        unit='m/s'
+        plabel='(e)'
+        obslabel='AMVs'
+        if pltytop is None: opltytop=50
+    elif obs == 'sfcwnd':
+        unit='m/s'
+        plabel='(f)'
+    elif obs == 'ps' or obs == 'tcp':
+        unit='hPa'
+    elif obs == 'gps':
+        unit='%'
+        plabel='(d)'
+        if gpsonalt:
+            yb=hbot.tolist()
+        else:
+            yb=pbotg.tolist()
+        obslabel='GPSRO bending angle'
+        opltytop=pltytop
+
+    return plabel, unit, yb, obslabel, opltytop
+
 def plot_vprofile(dfin,obsvars,expids,region,pbot,pbotq,pbotg,hbot,
-                  stats='rms',gpsonalt=True,RH=True,plotcount=False,
-                  pltytop=None,colorlist=None,plotanl=False,
-                  norm_by_cntl=True,pltlegend=True,pltplabel=True,
-                  subtitle=''):
+                  lgdlbl=None,stats='rms',gpsonalt=True,RH=True,
+                  plotcount=False,pltytop=None,colorlist=None,
+                  plotanl=False,norm_by_cntl=True,pltlegend=True,
+                  pltplabel=False,subtitle=''):
 
     """ plot vertical profile of fit to obs """
-    
+
+    if lgdlbl is None:
+        tlgdlbl={}
+        for exp in expids:
+            tlgdlbl[exp]=exp
+    else:
+        tlgdlbl=lgdlbl
     fontsize=10
     lw=2.0
     if len(obsvars) <= 3:
@@ -175,54 +235,7 @@ def plot_vprofile(dfin,obsvars,expids,region,pbot,pbotq,pbotg,hbot,
     unit=''
     opltytop=pltytop
     for i, obs in enumerate(obsvars):
-        plabel=''
-        obslabel=obs
-        if obs == 'q':
-            if RH: 
-                unit='%'
-            else:
-                unit='kg/kg'
-            yb=pbotq.tolist()
-            plabel='(c)'
-            obslabel='Sp. Humidity'
-            if pltytop is None: opltytop=200
-        elif obs[0] == 'q':
-            if not wp: 
-                unit='$10^{-5} kg/kg$'
-            else:
-                unit='$kg/m^2$'
-            yb=pbotq.tolist()
-            if pltytop is None: opltytop=200
-        elif obs[0] == 't':
-            unit='K'
-            plabel='(b)'
-            obslabel='Temperature'
-            if pltytop is None: opltytop=5
-        elif obs == 'uv':
-            unit='m/s'
-            plabel='(a)'
-            obslabel='Conventional winds'
-            if pltytop is None: opltytop=5
-        elif obs == 'amv':
-            unit='m/s'
-            plabel='(e)'
-            obslabel='AMVs'
-            if pltytop is None: opltytop=50
-        elif obs == 'sfcwnd':
-            unit='m/s'
-            plabel='(f)'
-        elif obs == 'ps' or obs == 'tcp':
-            unit='hPa'
-        elif obs == 'gps':
-            unit='%'
-            plabel='(d)'
-            if gpsonalt:
-                yb=hbot.tolist()
-            else:
-                yb=pbotg.tolist()
-            obslabel='GPSRO bending angle'
-            opltytop=pltytop
-
+        plabel,unit,yb,obslabel,opltytop=obs_attributes(obs,pbot,pbotq,pbotg,hbot,pltytop=pltytop,RH=RH)
         ax = plt.subplot(gs[i])
 
         for loop in gesanl:
@@ -249,8 +262,9 @@ def plot_vprofile(dfin,obsvars,expids,region,pbot,pbotq,pbotg,hbot,
                 yindex = np.arange(len(ylb))
                 #print ('yidx', yidx)
                 #print ('yindex ', yindex)
+                lines=[]
                 for e,exp in enumerate(expids):
-                    tlabel=f'{exp}_{loop}'
+                    tlabel=f'{tlgdlbl[exp]}_{loop}'
                     #print (list(df.columns))
                     if stats != 'bias' and norm_by_cntl:
                         if e > 0:
@@ -266,23 +280,23 @@ def plot_vprofile(dfin,obsvars,expids,region,pbot,pbotq,pbotg,hbot,
                                 tsnorm=snorm[::-1]
                             #print (tsnorm)
                             if ci is None:
-                                ax.plot(tsnorm, a, marker='o', label=exp, color=mc[e], mfc=mc[e], mec=mc[e],
-                                        linewidth=lw, alpha=alpha)
+                                linex = ax.plot(tsnorm, a, marker='o', label=tlgdlbl[exp], color=mc[e], mfc=mc[e], mec=mc[e],
+                                                linewidth=lw, alpha=alpha)
                             else:
                                 if obs == 'gps' and gpsonalt:
                                     tci=ci
                                 else:
                                     tci=ci[::-1]
                                 tyidx=a+(e-1)*0.05
-                                #print ('ci', ci)
-                                ax.errorbar(tsnorm, tyidx, xerr=tci, label=exp, color=mc[e], linewidth=lw,
-                                            elinewidth=lw)
+                                linex = ax.errorbar(tsnorm, tyidx, xerr=tci, label=tlgdlbl[exp], color=mc[e], linewidth=lw,
+                                                    elinewidth=lw)
+                            lines.append(linex)
                         else:
                             plt.vlines(100.,a[0],a[-1],colors='k',linestyles='--',linewidth=lw,label=None)
                             if stats == 'std':  
-                                ax.set_xlabel('normalized O-F std. dev. (%)',fontsize=fontsize)
+                                ax.set_xlabel('normalized OmB std. dev. (%)',fontsize=fontsize)
                             else:
-                                ax.set_xlabel('normalized rms O-F (%)',fontsize=fontsize)
+                                ax.set_xlabel('normalized rms OmB (%)',fontsize=fontsize)
                     else:
                         profile=df[f'{stats}_{exp}'].values
                         if obs == 'gps' and gpsonalt:
@@ -334,7 +348,7 @@ def plot_vprofile(dfin,obsvars,expids,region,pbot,pbotq,pbotg,hbot,
                         ax2.plot(profile[::-1], a, 'k-', label='counts', linewidth=2.0, alpha=alpha)
                     ax2.tick_params(axis ='x', labelcolor = color)
 
-                if (len(obsvars) == 1 or obs == "amv") and pltlegend:
+                if pltlegend and len(obsvars) != 5 and i == len(obsvars) - 1:
                     ax.legend(frameon=False,fontsize='small',numpoints=1,
                               handletextpad=1.0,borderpad=0.0)
              
@@ -354,6 +368,7 @@ def plot_vprofile(dfin,obsvars,expids,region,pbot,pbotq,pbotg,hbot,
             else:
                 nempty += 1
 
+
         if pltplabel:
             ax.text(0.015, 1.05, plabel,
                     verticalalignment='bottom', horizontalalignment='center',
@@ -363,6 +378,9 @@ def plot_vprofile(dfin,obsvars,expids,region,pbot,pbotq,pbotg,hbot,
         plt.xticks(fontsize=fontsize)
         plt.yticks(fontsize=fontsize)
 
+    if pltlegend and len(obsvars) == 5:
+        fig.legend(handles=lines, loc='center', bbox_to_anchor=(0.85, 0.3), frameon=False)
+
     if nempty == len(obsvars):
         fig = None
     else:
@@ -370,134 +388,240 @@ def plot_vprofile(dfin,obsvars,expids,region,pbot,pbotq,pbotg,hbot,
 
     return fig
 
-def plot_vprofile_sprd(dfobs,exps,obsvars,region,gpsonalt=True,mode='fit',plotRuse=False,
-                       ymin=-1.0,ymax=-1.0,ymingps=-1.0,ymaxgps=-1.0):
-    """ plot vertical profile of stats
-        fit=True: plot fit vs R+S
-        fit=False: plot R vs Rest and S vs. Best """
+def plot_vprofile_sprd(dfobs,exps,obs,regions,pbot,pbotq,pbotg,hbot,wind='u',
+                       gpsonalt=False,RH=True,pltytop=None,colorlist=None,
+                       lgdlbl=None,pltlegend=True,pltplabel=True,subtitle='',
+                       titlewrg=True,pltvars=['Depar2'],linestlist=None,
+                       normalize=0):
+    """ plot vertical profile of Depar2, Bias2, EnsVar, ObsUnc2
+        https://rmets.onlinelibrary.wiley.com/doi/full/10.1002/qj.2663 
+        normalize=1: normalized by cntl exp
+        normalize=2: normalized by Depar2
+        normalize=3: normalized by Depar2 of cntl exp
+    """
 
-    if len(obsvars) <= 3:
-        fig = plt.figure(figsize=(10,8))
-        gs = gridspec.GridSpec(1,len(obsvars))
-    elif len(obsvars) == 4:
-        fig = plt.figure(figsize=(10,10))
-        gs = gridspec.GridSpec(2,2)
+    statslabel = {'Depar2': "Depar\u00b2", 'Bias2': "Bias\u00b2",
+                  'EnsVar': 'EnsVar', 'ObsErr2': "ObsUnc\u00b2",
+                  'Residual': 'Residual'}
+
+    if lgdlbl is None:
+        tlgdlbl={}
+        for exp in exps:
+            tlgdlbl[exp]=exp
     else:
-        fig = plt.figure(figsize=(12,10))
-        gs = gridspec.GridSpec(2,3)
+        tlgdlbl=lgdlbl
+    fontsize=8
+    lw=1.0
+    if len(regions) <= 3:
+        if len(regions) == 1:
+            fig = plt.figure(figsize=(4,3))
+            fontsize=8
+            lw=1.0
+        else:
+            fig = plt.figure(figsize=(6,6))
+        gs = gridspec.GridSpec(1,len(regions))
+        plt.subplots_adjust(bottom=0.15, left=0.15)
+    else:
+        fig = plt.figure(figsize=(6,6))
+        gs = gridspec.GridSpec(2,2)
 
-    colors=['b','r','g','c','m','y']
+    if colorlist is not None:
+        colors = colorlist
+    else:
+        colors = ['k', 'r', 'b', 'g', 'm','c','y']
 
-    for i, obs in enumerate(obsvars):
-        ax = plt.subplot(gs[i])
-        for e, exp in enumerate(exps):
-            df = dfobs[obs].xs(region)
-            #print (obs)
-            #print (df)
+    panellabel=glib.plabel()
+    if linestlist is None:
+        linests=['-',':','-.','--']
+    else:
+        linests=linestlist
+
+    plabel,unit,yb,obslabel,opltytop=obs_attributes(obs,pbot,pbotq,pbotg,hbot,pltytop=pltytop,RH=RH)
+    print (plabel,unit,yb,obslabel,opltytop)
+    npanel=0
+    for i, rg in enumerate(regions):
+        print ('region ', rg)
+        dftmp = dfobs.xs((rg), level=('region')).reset_index()
+
+        if not dftmp.empty:
+            if opltytop is not None:
+                if gpsonalt:
+                    dfexp = dftmp.loc[ (dftmp['mpres'] <= opltytop) ].set_index(['exp','mpres'])
+                else:
+                    dfexp = dftmp.loc[ (dftmp['mpres'] >= opltytop) ].set_index(['exp','mpres'])
+            else:
+                dfexp = dftmp.set_index(['exp','mpres'])
+
+            print (dfexp)
+
+            ax = plt.subplot(gs[i])
+           
+            """ find common pressure level """
+            for e, exp in enumerate(exps):
+                mpres = dfexp.xs((exp), level=('exp')).index.get_level_values('mpres').values
+                if e == 0:
+                    cmpres = mpres
+                else:
+                    cmpres = np.intersect1d(cmpres, mpres) 
+            yidx=cmpres.tolist()
+            print ('yidx', len(yidx), yidx)
+            ik = min(len(yidx)+1,len(yb))
+            ylb = yb[:ik]
+            yindex = np.arange(len(ylb))
+            print ('yb', len(yb), yb)
+            print ('ylb', len(ylb), ylb)
+            print ('yindex ', yindex)
+
+            lines=[]
+            for e, exp in enumerate(exps):
+                df = dfexp.loc[(exp,yidx),:]
+                if obs == 'gps' and gpsonalt:
+                    ax.yaxis.set_ticks(yindex[::3])
+                    ax.yaxis.set_ticklabels(ylb[::3])
+                else:
+                    ax.yaxis.set_ticks(yindex)
+                    ax.yaxis.set_ticklabels(ylb)
+                plt.ylim(yindex[0]+0.25,yindex[-1]+1.0)
+                a = np.arange(len(yidx))+0.5
+                for j, var in enumerate(pltvars):
+                    print (var)
+                    if var == 'EnsVar+Bias2+ObsErr2': 
+                        tvar = "Bias\u00b2+EnsVar+ObsUnc\u00b2"
+                    else:
+                        tvar = statslabel[var]
+                    if normalize == 3:
+                        llabel=f'{tvar}'
+                    else:
+                        llabel=f'{tvar}_{exp}'
+                    print (llabel)
+                    if var == 'EnsVar+Bias2+ObsErr2' or var == 'Residual':
+                        if obs == 'uv' or obs == 'amv' or obs == 'sfcwnd':
+                            sumit = df[f'{wind}_Bias2'].values+df[f'{wind}_EnsVar'].values+df['ObsErr2'].values
+                        else:
+                            sumit = df['Bias2'].values+df['EnsVar'].values+df['ObsErr2'].values                           
+                        if var == 'Residual':
+                            if obs == 'uv' or obs == 'amv' or obs == 'sfcwnd':
+                                varv = df[f'{wind}_Depar2'].values - sumit
+                            else:
+                                varv = df['Depar2'].values - sumit
+                        else:
+                            varv = sumit 
+                    elif var == 'S+B':
+                        if obs == 'uv' or obs == 'amv' or obs == 'sfcwnd':
+                            varv = df[f'{wind}_Bias2'].values+df[f'{wind}_EnsVar'].values
+                        else:
+                            varv = df['Bias2'].values+df['EnsVar'].values
+                    else:
+                        if (obs == 'uv' or obs == 'amv' or obs == 'sfcwnd') and not 'ObsErr2' in var:
+                            varv = df[f'{wind}_{var}'].values
+                        else:
+                            varv = df[var].values
+                    print (varv)
+                    if normalize == 1:
+                        if e == 0:
+                            varvc = varv
+                            if var == 'EnsVar':
+                                plt.vlines(0.,a[0],a[-1],colors='k',linestyles='-',linewidth=lw,label=None)
+                            else:
+                                plt.vlines(100.,a[0],a[-1],colors='k',linestyles='-',linewidth=lw,label=None)
+                        else:
+                            if var == 'EnsVar':
+                                varv = (varv - varvc)/varvc
+                            else:
+                                varv = 100.*varv/varvc
+                            if obs == 'gps' and gpsonalt:
+                                linex, = ax.plot(varv, a, color=colors[e], ls=linests[j], label=llabel, lw=lw)
+                            else:
+                                linex, = ax.plot(varv[::-1], a, color=colors[e], ls=linests[j], label=llabel, lw=lw)
+                            lines.append(linex)
+                    elif normalize == 2:
+                        if e == 0:
+                            plt.vlines(0.,a[0],a[-1],colors='k',linestyles='-',linewidth=lw,label=None)
+
+                        if obs == 'uv' or obs == 'amv' or obs == 'sfcwnd':
+                            norm = df[f'{wind}_Depar2'].values
+                        else:
+                            norm = df['Depar2'].values
+                        varv = varv / norm
+                        if obs == 'gps' and gpsonalt:
+                            linex, = ax.plot(varv, a, color=colors[e], ls=linests[j], label=llabel, lw=lw)
+                        else:
+                            linex, = ax.plot(varv[::-1], a, color=colors[e], ls=linests[j], label=llabel, lw=lw)
+                        lines.append(linex)
+                    elif normalize == 3:
+                        if e == 0: 
+                            if obs == 'uv' or obs == 'amv' or obs == 'sfcwnd':
+                                norm = df[f'{wind}_Depar2'].values
+                            else:
+                                norm = df['Depar2'].values
+                        varv = varv / norm
+                        if e == 0:
+                            if obs == 'gps' and gpsonalt:
+                                linex, = ax.plot(varv, a, color=colors[e], ls=linests[j], label=llabel, lw=lw)
+                            else:
+                                linex, = ax.plot(varv[::-1], a, color=colors[e], ls=linests[j], label=llabel, lw=lw)
+                        else:
+                            if obs == 'gps' and gpsonalt:
+                                linex, = ax.plot(varv, a, color=colors[e], ls=linests[j], lw=lw)
+                            else:
+                                linex, = ax.plot(varv[::-1], a, color=colors[e], ls=linests[j], lw=lw)
+                        lines.append(linex)
+                    else:
+                        if e == 0 and var == 'Residual':
+                            plt.vlines(0.,a[0],a[-1],colors='k',linestyles='-',linewidth=lw,label=None)
+                            
+                        if obs == 'gps' and gpsonalt:
+                            linex, = ax.plot(varv, a, color=colors[e], ls=linests[j], label=llabel, lw=lw)
+                        else:
+                            linex, = ax.plot(varv[::-1], a, color=colors[e], ls=linests[j], label=llabel, lw=lw)
+                        lines.append(linex)
+                    
+            if pltlegend and i == 0:
+                ax.legend(frameon=False,fontsize='small',numpoints=1,
+                          handletextpad=1.0,borderpad=0.0)
+    
             if obs == 'gps' and gpsonalt:
-                if ymingps > 0.:
-                    df = df.loc[ (df.index >= ymingps) ]
-                if ymaxgps > 0.:
-                    df = df.loc[ (df.index <= ymaxgps) ]
-                yindex=df.index.values.tolist()
+                ax.yaxis.set_ticks(yindex[::3])
+                ax.yaxis.set_ticklabels(ylb[::3])
             else:
-                if ymin > 0.:
-                    df = df.loc[ (df.index >= ymin) ]
-                if ymax > 0.:
-                    df = df.loc[ (df.index <= ymax) ]
-                yindex=df.index.values.tolist()
-            a = np.arange(len(yindex))
-            if 'fit' in mode:
-                if len(exps) > 1:
-                    if obs == 'gps' and gpsonalt:
-                        if mode == 'fitc':
-                            ax.plot(df[f'innov_gsi_{exp}'].values, a, ls='-', color=colors[e], label=f'{exp}-innov_gsi') 
-                        else:
-                            ax.plot(df[f'innov_stdev_{exp}'].values, a, ls='-', color=colors[e], label=f'{exp}-innov_stdev')
-                        ax.plot(df[f'RpS_{exp}'].values, a, ls='--', color=colors[e], label=f'{exp}-R+S')
-                        ax.plot(df[f'Spread_{exp}'].values, a, ls='-.', color=colors[e], label=f'{exp}-S')
-                        if plotRuse:
-                            ax.plot(df[f'Ruse_{exp}'].values, a, ls=':', color=colors[e], label=f'{exp}-R')
-                    else:          
-                        if mode == 'fitc':
-                            ax.plot(df[f'innov_gsi_{exp}'].values[::-1], a, ls='-', color=colors[e], label=f'{exp}-innov_gsi')
-                        else:
-                            ax.plot(df[f'innov_stdev_{exp}'].values[::-1], a, ls='-', color=colors[e], label=f'{exp}-innov_stdev')
-                        ax.plot(df[f'RpS_{exp}'].values[::-1], a, ls='--', color=colors[e], label=f'{exp}-R+S')
-                        ax.plot(df[f'Spread_{exp}'].values[::-1], a, ls='-.', color=colors[e], label=f'{exp}-S')
-                        if plotRuse:
-                            ax.plot(df[f'Ruse_{exp}'].values[::-1], a, ls=':', color=colors[e], label=f'{exp}-R')
-                else:
-                    if obs == 'gps' and gpsonalt:
-                        if mode == 'fitc':
-                            ax.plot(df[f'innov_gsi_{exp}'].values, a, label=f'{exp}-innov_gsi')
-                        else:
-                            ax.plot(df[f'innov_stdev_{exp}'].values, a, label=f'{exp}-innov_stdev')
-                        ax.plot(df[f'RpS_{exp}'].values, a, label=f'{exp}-R+S')
-                        ax.plot(df[f'Spread_{exp}'].values, a, label=f'{exp}-S')
-                        if plotRuse:
-                            ax.plot(df[f'Ruse_{exp}'].values, a, label=f'{exp}-R')
-                    else:
-                        if mode == 'fitc':
-                            ax.plot(df[f'innov_gsi_{exp}'].values[::-1], a, label=f'{exp}-innov_gsi')
-                        else:
-                            ax.plot(df[f'innov_stdev_{exp}'].values[::-1], a, label=f'{exp}-innov_stdev')
-                        ax.plot(df[f'RpS_{exp}'].values[::-1], a, label=f'{exp}-R+S')
-                        ax.plot(df[f'Spread_{exp}'].values[::-1], a, label=f'{exp}-S')
-                        if plotRuse:
-                            ax.plot(df[f'Ruse_{exp}'].values[::-1], a, label=f'{exp}-R')
-            elif mode == 'err_est':
-                if len(exps) > 1:
-                    if obs == 'gps' and gpsonalt:
-                        ax.plot(df[f'Ruse_{exp}'].values, a, color=colors[e], ls='--', label=f'{exp}-R')
-                        ax.plot(df[f'Rest_{exp}'].values, a, color=colors[e], ls='-.', label=f'{exp}-Rest')
-                        ax.plot(df[f'Spread_{exp}'].values, a, color=colors[e], ls='-', label=f'{exp}-S')
-                        ax.plot(df[f'Best_{exp}'].values, a, color=colors[e], ls=':', label=f'{exp}-Best')
-                    else:
-                        ax.plot(df[f'Ruse_{exp}'].values[::-1], a, color=colors[e], ls='--', label=f'{exp}-R')
-                        ax.plot(df[f'Rest_{exp}'].values[::-1], a, color=colors[e], ls='-.', label=f'{exp}-Rest')
-                        ax.plot(df[f'Spread_{exp}'].values[::-1], a, color=colors[e], ls='-', label=f'{exp}-S')
-                        ax.plot(df[f'Best_{exp}'].values[::-1], a, color=colors[e], ls=':', label=f'{exp}-Best')
-                else:
-                    if obs == 'gps' and gpsonalt:
-                        ax.plot(df[f'Ruse_{exp}'].values, a, label=f'{exp}-R')
-                        ax.plot(df[f'Rest_{exp}'].values, a, label=f'{exp}-Rest')
-                        ax.plot(df[f'Spread_{exp}'].values, a, label=f'{exp}-S')
-                        ax.plot(df[f'Best_{exp}'].values, a, label=f'{exp}-Best')
-                    else:
-                        ax.plot(df[f'Ruse_{exp}'].values[::-1], a, label=f'{exp}-R')
-                        ax.plot(df[f'Rest_{exp}'].values[::-1], a, label=f'{exp}-Rest')
-                        ax.plot(df[f'Spread_{exp}'].values[::-1], a, label=f'{exp}-S')
-                        ax.plot(df[f'Best_{exp}'].values[::-1], a, label=f'{exp}-Best')
+                ax.yaxis.set_ticks(yindex)
+                ax.yaxis.set_ticklabels(ylb)
+
+            plt.ylim(yindex[0]+0.25,yindex[-1])
+            if normalize == 2:
+                ax.set_xlim(left=-0.1,right=1.0)
+            elif normalize == 3:
+                ax.set_xlim(left=-0.1,right=1.25)
+
+            if obs == 'gps' and gpsonalt:
+                plt.ylabel('Impact height (km)')
             else:
-                raise Exception(f'{mode} is not a plot type')
+                plt.ylabel('Pressure (hPa)',fontsize=10)
 
-        if obs == 'q' or obs == 'amv':
-            ax.legend(frameon=False,fontsize='small',numpoints=1,
-                      handletextpad=1.2,borderpad=0.0)
-        if obs == 'gps' and gpsonalt:
-            ax.yaxis.set_ticks(a[::3])
-            ax.yaxis.set_ticklabels(yindex[::3])
-        else:
-            ax.yaxis.set_ticks(a)
-            ax.yaxis.set_ticklabels(yindex[::-1])
-        #plt.ylim(lmin,lmax)
-        #ax.set_yscale("log")
-        #ax.yaxis.set_major_locator(ticker.FixedLocator(yindex))
-        #ax.yaxis.set_major_formatter(FormatStrFormatter("%g"))
-        #ax.yaxis.set_minor_locator(plt.NullLocator())
-        if obs == 'gps' and gpsonalt:
-            plt.ylabel('Impact height (km)')
-        else:
-            plt.ylabel('Pressure (hPa)',fontsize=12)
-        plt.title(f'{obs} {region}')
+            if subtitle != '':
+                if titlewrg:
+                    plt.title(f'{subtitle} {rg}')
+                else:
+                    plt.title(subtitle)
+ 
+            if pltplabel:
+                ax.text(0.015, 1.05, panellabel[i],
+                        verticalalignment='bottom', horizontalalignment='center',
+                        transform=ax.transAxes,
+                        color='black', fontsize=fontsize+2)
+    
+            plt.xticks(fontsize=fontsize)
+            plt.yticks(fontsize=fontsize)
 
-        ax.text(0.015, 1.05, plabel,
-                verticalalignment='bottom', horizontalalignment='center',
-                transform=ax.transAxes,
-                color='black', fontsize=fontsize+2)
+            npanel += 1
 
-    fig.tight_layout()
+    #if pltlegend and len(regions) == 1:
+    #    fig.legend(handles=lines, ncol=len(pltvars), loc='center', bbox_to_anchor=(0.1, 0.1), frameon=False)
+
+    if npanel == 0:
+        fig = None
+    else:
+        fig.tight_layout()
 
     return fig
 
@@ -848,7 +972,7 @@ def plot_meshplot(lat,lon,meshsexp,countsexp,expids,pltvar,unit,stats,iplev=0,
     """ plot mean value on meshed grid  """
 
     nax=len(expids)
-    pannellabel=glib.plabel()
+    panellabel=glib.plabel()
 
     if nax == 1:
         fig = plt.figure(figsize=(10, 8))
@@ -973,7 +1097,7 @@ def plot_meshplot(lat,lon,meshsexp,countsexp,expids,pltvar,unit,stats,iplev=0,
         gl.yformatter = LATITUDE_FORMATTER
 
         if nax > 1 and 1 == 0:
-            ax.text(0.015, 1.05, pannellabel[e],
+            ax.text(0.015, 1.05, panellabel[e],
                     verticalalignment='bottom', horizontalalignment='center',
                     transform=ax.transAxes,
                     color='black', fontsize=fsz)

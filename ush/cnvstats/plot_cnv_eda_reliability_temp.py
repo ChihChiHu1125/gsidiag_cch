@@ -129,6 +129,8 @@ def getmeshval(lon,lat,dfmean,varname='omf',countmask=True,dfsign=None,scale=100
     if countmask:
         count = dfmean['counts'].values
 
+    vmean = str(round(np.nanmean(val), 1))
+    vrms = str(round(np.sqrt(val.dot(val)/val.size), 1))
     if varname != 'counts' and varname != 'N':
         vmax=2*np.nanstd(val)
     else:
@@ -192,18 +194,18 @@ def getmeshval(lon,lat,dfmean,varname='omf',countmask=True,dfsign=None,scale=100
     else:
         meshval2 = None
 
-    return glon, glat, meshval, meshval2, vmin, vmax, sig95
+    return glon, glat, meshval, meshval2, vmin, vmax, vmean, vrms, sig95
 
-def plot_budget(fig,ax,exp,var,glon,glat,meshv,meshv2,levels,sig95,plabel,
-                cmap=colormaps['rainbow'],style=1):
+def plot_budget(fig,ax,exp,var,glon,glat,meshv,meshv2,levels,vmean,vrms,sig95,
+                plabel,cmap=colormaps['rainbow'],style=1):
 
     statslabel = {'Depar2': "Depar\u00b2", 'Bias2': "Bias\u00b2",
                   'EnsVar': 'EnsVar', 'ObsErr2': "ObsUnc\u00b2",
                   'Residual': 'Residual', 'counts': 'Observation density',
                   'omg': 'Bias'}
 
-    pannellabel=glib.plabel()
-    vlabel=f'{exp} {statslabel[var]}     sig: {sig95}%'
+    title=f'{plabel}  {exp} {statslabel[var]}'
+    vlabel=f'mean: {vmean} rms: {vrms} sig: {sig95}%'
     ax.coastlines()
     if var == 'counts':
         norm = colors.BoundaryNorm(boundaries=levels, ncolors=256, extend='max')
@@ -222,11 +224,14 @@ def plot_budget(fig,ax,exp,var,glon,glat,meshv,meshv2,levels,sig95,plabel,
                              fraction=0.1,aspect=30,shrink=0.7)
         cbar2.ax.tick_params(size=0,labelsize=6)
 
-    ax.text(0.1, 1.05, plabel,
-            verticalalignment='bottom', horizontalalignment='center',
+    ax.text(0.0, 1.05, title,
+            verticalalignment='bottom', horizontalalignment='left',
             transform=ax.transAxes,
             color='black', fontsize=8)
-    ax.set_title(vlabel,fontsize=8)
+    ax.text(1.0, 1.05, vlabel,
+            verticalalignment='bottom', horizontalalignment='right',
+            transform=ax.transAxes,
+            color='black', fontsize=7)
 
     return
 
@@ -289,8 +294,8 @@ def plt_reliability_budget(dfmeanexp,exps,obs,pres,pltstats,
             for var in pltstats:
                 print (i, exp, var)
                 ax = plt.subplot(gs[i], projection=ccrs.PlateCarree())
-                glon, glat, meshv, meshv2, vmin, vmax, sig95 = getmeshval(lonx,latx,dfmean,varname=var,
-                                                                   dfsign=dfsign,scale=scale)
+                glon,glat,meshv,meshv2,vmin,vmax,vmean,vrms,sig95 = getmeshval(lonx,latx,dfmean,varname=var,
+                                                                    dfsign=dfsign,scale=scale)
                 print (glon.shape, glat.shape, meshv.shape)
                 if len(exps) > 1:
                     levels = MaxNLocator(nbins=20).tick_values(amin[var],amax[var])
@@ -300,8 +305,9 @@ def plt_reliability_budget(dfmeanexp,exps,obs,pres,pltstats,
                         clevels = levels
                     elif var != 'Residual' and var != 'counts' and var != 'omg':
                         levels = clevels
+                print ('levels')
                 print (levels)
-                plot_budget(fig,ax,exp,var,glon,glat,meshv,meshv2,levels,sig95,pannellabel[i],
+                plot_budget(fig,ax,exp,var,glon,glat,meshv,meshv2,levels,vmean,vrms,sig95,pannellabel[i],
                             cmap=cmap,style=style)
     
                 i += 1
@@ -316,8 +322,8 @@ def plt_reliability_budget(dfmeanexp,exps,obs,pres,pltstats,
                     dfsign = None
                 print (i, exp, var)
                 ax = plt.subplot(gs[i], projection=ccrs.PlateCarree())
-                glon, glat, meshv, meshv2, vmin, vmax, sig95 = getmeshval(lonx,latx,dfmean,varname=var,
-                                                                   dfsign=dfsign,scale=scale)
+                glon,glat,meshv,meshv2,vmin,vmax,vmean,vrms,sig95 = getmeshval(lonx,latx,dfmean,varname=var,
+                                                                    dfsign=dfsign,scale=scale) 
                 if len(exps) > 1:
                     levels = MaxNLocator(nbins=8).tick_values(amin[var],amax[var])
                 else:
@@ -326,8 +332,10 @@ def plt_reliability_budget(dfmeanexp,exps,obs,pres,pltstats,
                         clevels = levels
                     elif var != 'Residual' and var != 'counts' and var != 'omg':
                         levels = clevels
+                print ('levels')
                 print (levels)
-                plot_budget(fig,ax,exp,var,glon,glat,meshv,meshv2,levels,sig95,pannellabel[i],
+                print ('vmean ', vmean, 'vrms ', vrms)
+                plot_budget(fig,ax,exp,var,glon,glat,meshv,meshv2,levels,vmean,vrms,sig95,pannellabel[i],
                             cmap=cmap,style=style)
 
                 i += 1
@@ -580,7 +588,8 @@ def main():
 
     """ ### experiment setup ### """ 
     expids={'GFS_DA': 'v16p2_C192d',
-            'DA_CNTL': 's2022_C192_v2',
+            'DA_CNTL0': 's2022_C192_v2',
+            'DA_CNTL': 's2022_C192_edmf0',
             'DA_EDMF1': 's2022_C192_v2p5_emdfdf',
             'DA_CNTL_DEDMFENS': 's2022_C192_v2p5_edmfens',
             'DA_EDMF1_DEDMFENS': 's2022_C192_v2p5_edmf1ens0'}
@@ -948,11 +957,13 @@ def main():
                 print ("compute Residual assuming constant bias")
                 cycbias = []
                 for cycle in cyclist:
-                    cycbias.append(dfbias2)
+                    cycbias.append(dftmp)
                 dftmp = pd.concat(cycbias, keys=cyclist, names=['cycle'])
                 dfall = dfexp.join(dftmp,on=['cycle','mlat','mlon','mpres'])
                 mem=(nem+1.)/nem 
-                dfall['Residual'] = dfall['Depar2']-dfall['Bias2']-mem*dfall['EnsVar']-dfall['ObsErr2']
+                Depar2j = np.where(dfall['counts'] == 1, dfall['Depar2'], dfall['Depar2']*dfall['counts']/(dfall['counts']-1))
+                dfall['Residual'] = Depar2j-dfall['Bias2']-mem*dfall['EnsVar']-dfall['ObsErr2']
+                
                 print ('dfall')
                 print (dfall)
 
