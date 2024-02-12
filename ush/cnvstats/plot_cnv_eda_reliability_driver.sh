@@ -18,11 +18,12 @@ delta=12
 #instrs="uv-t-q-gps-amv"
 instrs="gps"
 PLTWND='u'
-READCSV=False
+READCSV=True
 PYTOP=None
 PLEGEND=True
 PLABEL=False
 RGINTITLE=True
+layout=2
 
 if [[ "$READCSV" == False ]]; then
   echo "compute stats fro individual observations"
@@ -66,6 +67,7 @@ if [[ "$READCSV" == False ]]; then
     echo "s/_PLEGEND/$PLEGEND/"   >> changedate
     echo "s/_PLABEL/$PLABEL/"     >> changedate
     echo "s/_RGINTITLE/$RGINTITLE/" >> changedate
+    echo "s/_LAYOUT/$layout/"     >> changedate
     sed -f changedate ../plot_cnv_eda_reliability_temp.py > plot_cnv_eda_reliability_${plotid}.py
     chmod 755 plot_cnv_eda_reliability_${plotid}.py
     
@@ -120,6 +122,7 @@ else
     echo "s/_PLEGEND/$PLEGEND/"     >> changedate
     echo "s/_PLABEL/$PLABEL/"       >> changedate
     echo "s/_RGINTITLE/$RGINTITLE/" >> changedate
+    echo "s/_LAYOUT/$layout/"       >> changedate
     sed -f changedate ../plot_cnv_eda_reliability_temp.py > plot_cnv_eda_reliability_${plotid}.py
     chmod 755 plot_cnv_eda_reliability_${plotid}.py
 

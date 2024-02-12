@@ -135,7 +135,8 @@ def getmeshval(lon,lat,dfmean,varname='omf',countmask=True,dfsign=None,scale=100
         vmax=2*np.nanstd(val)
     else:
         vmax=np.nanmax(val)
-    vmin = np.nanmin(val)
+    vmax = np.trunc(np.nanmax(val))
+    vmin = np.trunc(np.nanmin(val))
     if vmin < 0.0:
         vmax = max(abs(vmin),abs(vmax))
         vmin = -vmax
@@ -197,7 +198,7 @@ def getmeshval(lon,lat,dfmean,varname='omf',countmask=True,dfsign=None,scale=100
     return glon, glat, meshval, meshval2, vmin, vmax, vmean, vrms, sig95
 
 def plot_budget(fig,ax,exp,var,glon,glat,meshv,meshv2,levels,vmean,vrms,sig95,
-                plabel,cmap=colormaps['rainbow'],style=1):
+                plabel,cmap=colormaps['rainbow'],extend=False):
 
     statslabel = {'Depar2': "Depar\u00b2", 'Bias2': "Bias\u00b2",
                   'EnsVar': 'EnsVar', 'ObsErr2': "ObsUnc\u00b2",
@@ -210,19 +211,27 @@ def plot_budget(fig,ax,exp,var,glon,glat,meshv,meshv2,levels,vmean,vrms,sig95,
     if var == 'counts':
         norm = colors.BoundaryNorm(boundaries=levels, ncolors=256, extend='max')
     else:
-        norm = colors.BoundaryNorm(levels, ncolors=cmap.N, clip=True)
-    im1 = ax.pcolormesh(glon,glat,meshv,cmap=cmap,shading='auto',norm=norm,
-                        transform=ccrs.PlateCarree())
-    cbar = fig.colorbar(im1,ax=ax,orientation='horizontal',pad=0.025,
-                        fraction=0.1,aspect=30,shrink=0.7)
-    cbar.ax.tick_params(colors='white',size=0,labelsize=0)
+        if not extend:
+            norm = colors.BoundaryNorm(levels, ncolors=cmap.N, clip=True)
+        else:
+            norm = colors.BoundaryNorm(levels, ncolors=cmap.N, extend='both')
 
     if meshv2 is not None and var != 'counts':
         im2 = ax.pcolormesh(glon,glat,meshv2,cmap=cmap,shading='auto',norm=norm,
                             transform=ccrs.PlateCarree(),alpha=0.5)
-        cbar2 = fig.colorbar(im2,ax=ax,orientation='horizontal',pad=0.025,
-                             fraction=0.1,aspect=30,shrink=0.7)
-        cbar2.ax.tick_params(size=0,labelsize=6)
+    else:
+        im2 = ax.pcolormesh(glon,glat,meshv,cmap=cmap,shading='auto',norm=norm,
+                            transform=ccrs.PlateCarree(),alpha=0.5)
+    cbar2 = fig.colorbar(im2,ax=ax,orientation='horizontal',pad=0.025,
+                         fraction=0.1,aspect=30,shrink=0.7)
+    cbar2.ax.tick_params(colors='white',size=0,labelsize=0)
+
+    im1 = ax.pcolormesh(glon,glat,meshv,cmap=cmap,shading='auto',norm=norm,
+                        transform=ccrs.PlateCarree())
+    cbar = fig.colorbar(im1,ax=ax,orientation='horizontal',pad=0.025,
+                        fraction=0.1,aspect=30,shrink=0.7)
+    cbar.ax.tick_params(size=0,labelsize=6)
+
 
     ax.text(0.0, 1.05, title,
             verticalalignment='bottom', horizontalalignment='left',
@@ -237,10 +246,10 @@ def plot_budget(fig,ax,exp,var,glon,glat,meshv,meshv2,levels,vmean,vrms,sig95,
 
 
 def plt_reliability_budget(dfmeanexp,exps,obs,pres,pltstats,
-                           dfsignexp=None,style=1,
+                           dfsignexp=None,layout=1,
                            lat1=-90.0,lat2=90.0,lati=30.0,lon1=0.0,
                            lon2=360.0,loni=60.0,cmap=colormaps['rainbow'],
-                           scale=100.):
+                           scale=100.,extend=False):
     """ plot EDA reliability budget for conventional data """
 
     pannellabel=glib.plabel()
@@ -262,30 +271,29 @@ def plt_reliability_budget(dfmeanexp,exps,obs,pres,pltstats,
         sys.exit('better not to plot more than 3 experiments together')
 
     amax={}; amin={}
-    if len(exps) > 1:
-        print ('get max, min of all experiments')
-        dfexp = dfmeanexp.xs((pres), level=('mpres'))
-        print (dfexp)
-        val = dfexp['Depar2'].values * scale
-        amax['Depar2'] = 2*np.nanstd(val)
-        amin['Depar2'] = 0.0 
-        amax['Bias2'] = amax['Depar2']
-        amin['Bias2'] = amin['Depar2']
-        amax['EnsVar'] = amax['Depar2']
-        amin['EnsVar'] = amin['Depar2']
-        amax['ObsErr2'] = amax['Depar2']
-        amin['ObsErr2'] = amin['Depar2']
-        val = dfexp['Residual'].values * scale
-        vmax = np.nanstd(abs(val))
-        amax['Residual'] = 2*vmax
-        amin['Residual'] = -amax['Residual']
-        val = dfexp['counts'].values
-        amax['counts']=np.nanmax(val) 
-        amin['counts']= 0.0
+    print ('get max, min of all experiments')
+    dfexp = dfmeanexp.xs((pres), level=('mpres'))
+    print (dfexp)
+    val = dfexp['Depar2'].values * scale
+    amax['Depar2'] = 4*np.nanstd(val)
+    amin['Depar2'] = 0.0 
+    amax['Bias2'] = amax['Depar2']
+    amin['Bias2'] = amin['Depar2']
+    amax['EnsVar'] = amax['Depar2']
+    amin['EnsVar'] = amin['Depar2']
+    amax['ObsErr2'] = amax['Depar2']
+    amin['ObsErr2'] = amin['Depar2']
+    val = dfexp['Residual'].values * scale
+    vmax = np.nanstd(abs(val))
+    amax['Residual'] = 4*vmax
+    amin['Residual'] = -amax['Residual']
+    val = dfexp['counts'].values
+    amax['counts']=np.nanmax(val) 
+    amin['counts']= 0.0
 
-    if style == 1:        
+    if layout == 1:        
         i = 0
-        for exp in exps:
+        for e, exp in enumerate(exps):
             dfmean = dfmeanexp.xs((exp,pres), level=('exp','mpres'))
             if dfsignexp is not None:
                 dfsign = dfsignexp.xs((exp,pres), level=('exp','mpres'))
@@ -296,25 +304,28 @@ def plt_reliability_budget(dfmeanexp,exps,obs,pres,pltstats,
                 ax = plt.subplot(gs[i], projection=ccrs.PlateCarree())
                 glon,glat,meshv,meshv2,vmin,vmax,vmean,vrms,sig95 = getmeshval(lonx,latx,dfmean,varname=var,
                                                                     dfsign=dfsign,scale=scale)
-                print (glon.shape, glat.shape, meshv.shape)
-                if len(exps) > 1:
-                    levels = MaxNLocator(nbins=20).tick_values(amin[var],amax[var])
+                if e == 0 and (v == 0 or var == 'Residual'):
+                    avmax = vmax
+                    avmin = vmin
+                levels0 = MaxNLocator(nbins=8).tick_values(amin[var],amax[var])
+                if not extend:
+                    if var != 'Residual':
+                        levels = np.append(levels0[:-2], avmax)
+                    else:
+                        levels = np.append(avmin, levels0[1:-2])
+                        levels = np.append(levels, avmax)
                 else:
-                    levels = MaxNLocator(nbins=20).tick_values(vmin, vmax)
-                    if var == 'Depar2':
-                        clevels = levels
-                    elif var != 'Residual' and var != 'counts' and var != 'omg':
-                        levels = clevels
+                    levels = levels0
                 print ('levels')
                 print (levels)
                 plot_budget(fig,ax,exp,var,glon,glat,meshv,meshv2,levels,vmean,vrms,sig95,pannellabel[i],
-                            cmap=cmap,style=style)
+                            cmap=cmap,extend=extend)
     
                 i += 1
     elif len(exps) == 3:
         i = 0
-        for var in pltstats:
-            for exp in exps:
+        for v, var in enumerate(pltstats):
+            for e, exp in enumerate(exps):
                 dfmean = dfmeanexp.xs((exp,pres), level=('exp','mpres'))
                 if dfsignexp is not None:
                     dfsign = dfsignexp.xs((exp,pres), level=('exp','mpres'))
@@ -324,19 +335,23 @@ def plt_reliability_budget(dfmeanexp,exps,obs,pres,pltstats,
                 ax = plt.subplot(gs[i], projection=ccrs.PlateCarree())
                 glon,glat,meshv,meshv2,vmin,vmax,vmean,vrms,sig95 = getmeshval(lonx,latx,dfmean,varname=var,
                                                                     dfsign=dfsign,scale=scale) 
-                if len(exps) > 1:
-                    levels = MaxNLocator(nbins=8).tick_values(amin[var],amax[var])
+                if e == 0 and (v == 0 or var == 'Residual'):
+                    avmax = vmax
+                    avmin = vmin
+                levels0 = MaxNLocator(nbins=8).tick_values(amin[var],amax[var])
+                if not extend:
+                    if var != 'Residual':
+                        levels = np.append(levels0[:-2], avmax)
+                    else:
+                        levels = np.append(avmin, levels0[1:-2])
+                        levels = np.append(levels, avmax)
                 else:
-                    levels = MaxNLocator(nbins=8).tick_values(vmin, vmax)
-                    if var == 'Depar2':
-                        clevels = levels
-                    elif var != 'Residual' and var != 'counts' and var != 'omg':
-                        levels = clevels
+                    levels = levels0
                 print ('levels')
                 print (levels)
                 print ('vmean ', vmean, 'vrms ', vrms)
                 plot_budget(fig,ax,exp,var,glon,glat,meshv,meshv2,levels,vmean,vrms,sig95,pannellabel[i],
-                            cmap=cmap,style=style)
+                            cmap=cmap,extend=extend)
 
                 i += 1
     
@@ -635,7 +650,8 @@ def main():
     #pltstats = [ 'Depar2','Bias2','EnsVar','ObsErr2','Residual','counts']
     pltstats = [ 'Depar2','Bias2','EnsVar','ObsErr2','Residual']
     seperateexp=False
-    pstyle = 2
+    layout = _LAYOUT
+    cbarextend = False
     preslevs = [ 125.0 ] 
     plotCI95=True
     plotvprofile=False
@@ -667,9 +683,9 @@ def main():
 
     if len(exps) > 3:
         seperateexp=True
-        pstyle = 1
+        layout = 1
     if len(exps) < 3:
-        pstyle = 1
+        layout = 1
 
     estring = '_'.join(exps)
     rgstring = '_'.join(regions)
@@ -1074,13 +1090,14 @@ def main():
                 for exp in exps:
                     for pres in preslevs:
                         fig = plt_reliability_budget(dfmeanexp,[exp],obs,pres,pltstats,
-                                                     dfsignexp=dfsignexp,scale=obsscale[obs])
+                                                     dfsignexp=dfsignexp,scale=obsscale[obs],
+                                                     extend=cbarextend)
                         figs.append(fig)
                         fignames.append(f'{exp}_{obs}_{pres}_EDAreliability')
             else:
                 for pres in preslevs:
                     fig = plt_reliability_budget(dfmeanexp,exps,obs,pres,pltstats,dfsignexp=dfsignexp,
-                                                 style=pstyle,scale=obsscale[obs])
+                                                 layout=layout,scale=obsscale[obs],extend=cbarextend)
                     figs.append(fig)
                     fignames.append(f'{expstr}_{obs}_{pres}_EDAreliability')
 
