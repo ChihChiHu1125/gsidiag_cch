@@ -2,19 +2,14 @@
 
 set -x
 
-sdate=2022062400
-edate=2022082400
+sdate=2022061500
+edate=2022073100
 ndate=/home/Mingjing.Tong/bin/ndate
 dump=gdas
 
-#for exp in sda_C192_cpsd_aero_hord5nord3; do
-#for exp in s2022_C192_v2; do
-#for exp in v16p2_C192c; do
-#for exp in s2022_C192_v2p5; do
-for exp in s2022_C192_v2p5_emdfdf; do
+for exp in s2022_C192_v2p5_edmf1ens0_Rcov; do
    datadir=/scratch2/GFDL/gfdlscr/Mingjing.Tong/scrub/CovDiag/$exp
    hpssdir=/NCEPDEV/emc-da/1year/Mingjing.Tong/HERA/scratch/$exp
-   #hpssdir=/NCEPDEV/emc-da/2year/Catherine.Thomas/HERA/scratch/$exp
 
    if [[ ! -d $datadir ]]; then
       mkdir -p $datadir

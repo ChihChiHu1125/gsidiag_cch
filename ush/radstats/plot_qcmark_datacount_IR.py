@@ -11,7 +11,7 @@ import matplotlib.gridspec as gridspec
 
 sys.path.append('./lib')
 import plot_radstats as plib
-sys.path.append('../../lib')
+sys.path.append('/scratch2/GFDL/gfdlscr/Mingjing.Tong/gsidiag/lib')
 import read_ncdiag as rlib
 import general_lib as glib
 
@@ -85,7 +85,8 @@ def main():
 
     sfclist = ['ocean','land','ice','snow'] 
     rglist = ['GB','NH','SH','TR']
-    datahome = '/scratch2/NCEPDEV/stmp3/Mingjing.Tong/TbOMF'
+    #datahome = '/scratch2/NCEPDEV/stmp3/Mingjing.Tong/TbOMF'
+    datahome = '/scratch2/GFDL/gfdlscr/Mingjing.Tong/scrub/radstats'
     csvdir='/scratch2/GFDL/gfdlscr/Mingjing.Tong/gsidiag/ush/radstats/data'
     os.makedirs(csvdir, exist_ok=True)
     fighome = '/scratch2/GFDL/gfdlscr/Mingjing.Tong/gsidiag/ush/radstats/figures/QCmark'
@@ -96,14 +97,14 @@ def main():
             'sda': 'sda_C192_cpsd_aero_hord5nord3', 'gfs': 'v16p2_C192c',
             'psu': 'omf_psu_allq_gfdl', 'gfdl': 'omf_dda_allq_gfdl',
             'gfdlold': 'omf_dda_allq_gfdlold', 'arts': 'omf_dda_allq_arts'}
-    expids={'gfs': 'v16p2_C192c', 'shield': 's2022_C192_v2'}
+    expids={'gfs': 'v16p2_C192d', 'shield': 's2022_C192_v2p5_edmf1ens0'}
     exps=['gfs','shield']
     gesanl='ges'
-    sdate=datetime.datetime(2022,8,10,0)
-    edate=datetime.datetime(2022,8,20,0)
+    sdate=datetime.datetime(2022,7,1,0)
+    edate=datetime.datetime(2022,7,1,0)
     delta = datetime.timedelta(hours=6)
     pltvars=['qcmark']
-    instrument='cris'
+    instrument='iasi'
     if instrument == 'iasi':
         channels=[154,173,262,296,323,345,573,867,2321,2701,2958,3049]
     else:
@@ -181,7 +182,7 @@ def main():
             stype=[]; sfcqclist=[]; sfcaslist=[]; rgqc=[]; rgas=[]
             expdf=pd.DataFrame(); expdf_o=pd.DataFrame(); expdf_i=pd.DataFrame(); expdf_s=pd.DataFrame()
             for exp in exps:
-                datadir=f'{datahome}/{expids[exp]}'
+                datadir=f'{datahome}/{instrument}/{expids[exp]}'
                 cycdate=cdate.strftime("%Y%m%d%H")
                 for ncdiag in glob(os.path.join(datadir,'diag_%s*_%s.%s.nc4'%(instrument,gesanl,cycdate))):
                     print (ncdiag)

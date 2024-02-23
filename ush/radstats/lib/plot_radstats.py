@@ -363,7 +363,7 @@ def plot2dmap(statdf,expids,channels,varids,instr,title=' ',
 
 def plot_mean_omf(lat,lon,data,expids,channels,normalize=False,plotdiff=False,
                   lat1=-90.0,lat2=90.0,lati=30.0,lon1=0.0,lon2=360.0,loni=60.0,
-                  title='',cmap='bwr',cbarmax=None,ctime=None):
+                  title='',cmap='bwr',cbarmax=None,stdfactor=2.5,ctime=None):
     """ plot mean omf on grid with prespecified mesh size """
 
     npannels = len(expids)*len(channels)
@@ -429,7 +429,7 @@ def plot_mean_omf(lat,lon,data,expids,channels,normalize=False,plotdiff=False,
                     ttvmax=round(tvmax-vrange,1)
                     ttvmin=round(tvmin+vrange,1)
                     if cbarmax is None:
-                        tcbarmax = vstd*2.5
+                        tcbarmax = vstd*stdfactor
                     else:
                         tcbarmax = cbarmax
                     tcbarmin = -1.0*tcbarmax

@@ -88,10 +88,10 @@ def plot_omf_bias(dfin,region,instrlist):
     elif nax == 4:
         fig = plt.figure(figsize=(8,8))
         gs = gridspec.GridSpec(2,2)
-    elif nax == 6:
+    elif nax <= 6:
         fig = plt.figure(figsize=(10,8))
         gs = gridspec.GridSpec(2,3)
-    elif nax == 9:
+    elif nax <= 9:
         fig = plt.figure(figsize=(11,11))
         gs = gridspec.GridSpec(3,3)
     else:
@@ -148,7 +148,7 @@ def plot_omf_bias(dfin,region,instrlist):
 
         if i == 0:
             plt.legend(loc=0,numpoints=1,frameon=False,fontsize='small')
-        plt.xlabel('O-F Bias (K)')
+        plt.xlabel('OmB Bias (K)')
         if instr == 'cris' or instr == 'iasi':
             plt.ylabel('Channel, Wavenumber $(cm^{-1})$',fontsize=10) 
         else:
@@ -168,10 +168,10 @@ def plot_obs_count(dfin,instrlist):
     elif nax == 4:
         fig = plt.figure(figsize=(8,8))
         gs = gridspec.GridSpec(2,2)
-    elif nax == 6:
+    elif nax <= 6:
         fig = plt.figure(figsize=(10,7))
         gs = gridspec.GridSpec(2,3)
-    elif nax == 9:
+    elif nax <= 9:
         fig = plt.figure(figsize=(11,11))
         gs = gridspec.GridSpec(3,3)
     else:
@@ -249,14 +249,15 @@ def plot_obs_count(dfin,instrlist):
     
     return fig
 
-def plot_omf_std_normalized(dfin,region,instrlist,pltlegend=True,rgidintitle=True):
+def plot_omf_std_normalized(dfin,regions,instrlist,pltlegend=True,rgidintitle=True):
     """ plot normalized omf standard deviation """
     
-    if rgidintitle:
+    if len(regions) == 1 and rgidintitle:
         rgtitle=region
     else:
         rgtitle=''
     fontsize=10
+    lstyles=['-','--','-.',':']
     lw=1.0
     nax = len(instruments)
     if nax == 1:
@@ -272,10 +273,10 @@ def plot_omf_std_normalized(dfin,region,instrlist,pltlegend=True,rgidintitle=Tru
     elif nax == 4:
         fig = plt.figure(figsize=(8,8))
         gs = gridspec.GridSpec(2,2)
-    elif nax == 6:
+    elif nax <= 6:
         fig = plt.figure(figsize=(10,7))
         gs = gridspec.GridSpec(2,3)
-    elif nax == 9:
+    elif nax <= 9:
         fig = plt.figure(figsize=(11,11))
         gs = gridspec.GridSpec(3,3)
     else:
@@ -283,66 +284,72 @@ def plot_omf_std_normalized(dfin,region,instrlist,pltlegend=True,rgidintitle=Tru
         fig = plt.figure(figsize=(10,12))
         gs = gridspec.GridSpec(mrow,3)
 
+    dfnew = dfin.reset_index().set_index(['instrument','channel','region'])
     tinstrs = []
-    dfinstrlist=list(set(dfin.index.get_level_values('instrument').values))
+    dfinstrlist=list(set(dfin.loc[ (dfin['region'] == regions[0]) ].index.get_level_values('instrument').values))
     for instr in instrlist:
         if instr in dfinstrlist:
             tinstrs.append(instr)
 
     for i, instr in enumerate(tinstrs):
-        df = dfin.loc[instr]
         ax = plt.subplot(gs[i])
-        yindex=df.index.values.tolist()
-        a = np.arange(len(yindex))
-        if instr == 'airs' or instr == 'cris' or instr == 'iasi':
-            wnidx= [wvnummap[instr][i] for i in yindex]
-            y2index=[]
-            for ch, wn in zip(yindex,wnidx):
-                y2index.append(f'{ch}, {wn}')
-            yindex = y2index
-        for e, exp in enumerate(exps[1:]):
-            e1=e+1
-            if f'ci_{exp}' in df.columns:
-                if instr == 'iasi':
-                    stdnorm = df[f'meanstd_{exp}'].values[::3]
-                    ci = df[f'ci_{exp}'].values[::3]
-                    ya = a[::3]
-                    if e == 0:
-                        print ('std', stdnorm)
-                        print ('ci', ci)
-                elif instr == 'cris':
-                    stdnorm = df[f'meanstd_{exp}'].values[::2]
-                    ci = df[f'ci_{exp}'].values[::2]
-                    ya = a[::2]
+        lines=[]
+        for j, rg in enumerate(regions):
+            df = dfnew.xs((instr,rg),level=("instrument","region"))
+            if j == 0:
+                yindex=df.index.values.tolist()
+                a = np.arange(len(yindex))
+                if instr == 'airs' or instr == 'cris' or instr == 'iasi':
+                    wnidx= [wvnummap[instr][i] for i in yindex]
+                    y2index=[]
+                    for ch, wn in zip(yindex,wnidx):
+                        y2index.append(f'{ch}, {wn}')
+                    yindex = y2index
+            for e, exp in enumerate(exps[1:]):
+                e1=e+1
+                if f'ci_{exp}' in df.columns:
+                    if instr == 'iasi':
+                        stdnorm = df[f'meanstd_{exp}'].values[::3]
+                        ci = df[f'ci_{exp}'].values[::3]
+                        ya = a[::3]
+                    elif instr == 'cris':
+                        stdnorm = df[f'meanstd_{exp}'].values[::2]
+                        ci = df[f'ci_{exp}'].values[::2]
+                        ya = a[::2]
+                    else:
+                        stdnorm = df[f'meanstd_{exp}'].values
+                        ci = df[f'ci_{exp}'].values
+                        ya = a
                 else:
-                    stdnorm = df[f'meanstd_{exp}'].values
-                    ci = df[f'ci_{exp}'].values
-                    ya = a
-            else:
-                if instr == 'iasi':
-                    stdnorm = df[f'meanstd_{exp}'].values[::3]
-                    ya = a[::3]
-                elif instr == 'cris':
-                    stdnorm = df[f'meanstd_{exp}'].values[::2]
-                    ya = a[::2]
+                    if instr == 'iasi':
+                        stdnorm = df[f'meanstd_{exp}'].values[::3]
+                        ya = a[::3]
+                    elif instr == 'cris':
+                        stdnorm = df[f'meanstd_{exp}'].values[::2]
+                        ya = a[::2]
+                    else:
+                        stdnorm = df[f'meanstd_{exp}'].values
+                        ya = a
+                    ci = None
+                if len(regions) > 1:
+                    tlbl=f'{exp}_{rg}'
                 else:
-                    stdnorm = df[f'meanstd_{exp}'].values
-                    ya = a
-                ci = None
-            if ci is None:
-                ax.plot(stdnorm, ya, marker='o', label=lgdlbl[exp], color=mc[e1], mfc=mc[e1], mec=mc[e1],
-                        linewidth=lw, alpha=alpha)
-            else:
-                ax.errorbar(stdnorm, ya, xerr=ci, label=lgdlbl[exp], color=mc[e1], linewidth=lw,
-                            elinewidth=lw)
-
-        ax.vlines(100.0,a[0],a[-1],colors='k',linestyles='--',linewidth=lw,label=None) 
-        if i == 0 and nax > 1 and pltlegend:
+                    tlbl=exp
+                if ci is None:
+                    linex = ax.plot(stdnorm, ya, marker='o', label=tlbl, color=mc[e1], mfc=mc[e1], mec=mc[e1],
+                                    linewidth=lw-j*0.5,alpha=alpha)
+                else:
+                    linex = ax.errorbar(stdnorm, ya, xerr=ci, label=tlbl, color=mc[e1], linewidth=lw-j*0.5,
+                                        elinewidth=lw-j*0.5)
+                lines.append(linex)
+    
+        if pltlegend and nax != 5 and nax != 8 and i == 0:
             ax.legend(frameon=False,fontsize='small',numpoints=1,
                       handletextpad=1.0,borderpad=0.0)
 
+        ax.vlines(100.0,a[0],a[-1],colors='k',linestyles='--',linewidth=lw,label=None)
         ax.xaxis.set_tick_params(labelsize=8)
-        ax.set_xlabel('normalized O-F std. dev. (%)',fontsize=8)
+        ax.set_xlabel('normalized OmB std. dev. (%)',fontsize=8)
 
         if instr == 'iasi':
             ax.yaxis.set_ticks(a[::12])
@@ -357,15 +364,21 @@ def plot_omf_std_normalized(dfin,region,instrlist,pltlegend=True,rgidintitle=Tru
             ax.yaxis.set_ticklabels(yindex)
             ax.set_ylabel('Channel',fontsize=fontsize) 
         ax.yaxis.set_tick_params(labelsize=8)
-         
+             
         ax.text(0.05, 1.01, pannellabel[i],
                 verticalalignment='bottom', horizontalalignment='center',
                 transform=ax.transAxes,
                 color='black', fontsize=fontsize)
-        
+            
         plt.title(f'{instr} {rgtitle}', fontsize=12)
 
     plt.subplots_adjust(hspace=0.25)
+
+    if pltlegend:
+        if nax == 5:
+            fig.legend(handles=lines, loc='center', bbox_to_anchor=(0.85, 0.3), frameon=False)
+        elif nax == 8:
+            fig.legend(handles=lines, loc='center', bbox_to_anchor=(0.78, 0.25), frameon=False)
 
     return fig
             
@@ -378,7 +391,7 @@ def main():
         that are not detected by qc mark """
       
     global instruments, exps, mc, alpha, regions, sfctypes, wvnummap
-    global pannellabel, lgdlbl
+    global pannellabel
 
     statvars = {'lat': 'Latitude', 'lon': 'Longitude', 'time': 'Obs_Time', 
                 'channel': 'Channel_Index','scana': 'Scan_Position',
@@ -400,11 +413,12 @@ def main():
     os.makedirs(fighome, exist_ok=True)
 
     """ experiment setup """
-    expids={'gfsexp': 'v16p2_C192d', 'da_cntl': 's2022_C192_v2',
-            'da_edmf1': 's2022_C192_v2p5_emdfdf',
-            'da_cntl_dedmfens': 's2022_C192_v2p5_edmfens',
-            'da_edmf1_dedmfens': 's2022_C192_v2p5_edmf1ens0',
-            'da_edmf1_dedmfens_Rcov': 's2022_C192_v2p5_edmf1ens0_Rcov',
+    expids={'GFS_DA': 'v16p2_C192d', 'DA_CNTL': 's2022_C192_v2',
+            'DA_EDMF0': 's2022_C192_edmf0',
+            'DA_EDMF1': 's2022_C192_v2p5_emdfdf',
+            'DA_CNTL_DEDMFENS': 's2022_C192_v2p5_edmfens',
+            'DA_EDMF1_DEDMFENS': 's2022_C192_v2p5_edmf1ens0',
+            'DA_EDMF1_DEDMFENS_RCOV': 's2022_C192_v2p5_edmf1ens0_Rcov',
             'HL_1.25': 's2022_C192_edmf0ens1_RcovhliasiR1p25',
             'HL_1.5': 's2022_C192_edmf0ens1_RcovhliasiR1p5',
             'HL_1.75': 's2022_C192_edmf0ens1_RcovhliasiR1p75',
@@ -420,13 +434,6 @@ def main():
             'D_2.0_QCold': 's2022_C192_edmf0ens1_RcovdcrisR2p0_QCold',
            }
 
-    lgdlbl={'gfsexp': 'GFS_DA', 
-            'da_cntl': 'DA_CNTL',
-            'da_edmf1': 'DA_EDMF1', 
-            'da_cntl_dedmfens': 'DA_CNTL_DEDMFENS',
-            'da_edmf1_dedmfens': 'DA_EDMF1_DEDMFENS',
-            'da_edmf1_dedmfens_Rcov': 'DA_EDMF1_EEDMFENS_RCOV'}
-
     expstr='_EXPS'
     exps=expstr.split('-')
     sdate=datetime.datetime(_SYYYY,_SMM,_SDD,_SHH)
@@ -440,11 +447,17 @@ def main():
     gesanl='ges'
     regions = ['GLB','NH','SH','TR']
     sfctypes = ['sea','land']
+    #combinergs = ['GLB', 'TR']
+    combinergs = []
 
     """ read data setup """
     readcsv=_READCSV
     rdexpdir=None
     savecsv=True
+
+    """ plot setup """
+    plotbias=False
+    plotcount=False
 
     """ figure setup """
     pltlegend=_PLEGEND
@@ -697,28 +710,40 @@ def main():
         dfinstr = pd.concat(instrpdlist, keys=instrlist, names=['instrument']).reset_index(level='region')
 
     print ('starts to plot')
-    print ('plot normalized omf std')
     pannellabel=glib.plabel()
 
     suffix=''
     for instr in instrlist:
         suffix += f'_{instr}'
-    for region in regions+sfctypes:
-        fig = plot_omf_std_normalized(dfinstr.loc[ (dfinstr['region'] == region) ],region,instruments,
+
+    #print (dfinstr)
+
+    print ('plot normalized omf std')
+    if len(exps) == 2 and len(combinergs) > 0:
+        fig = plot_omf_std_normalized(dfinstr,combinergs,instruments,
                                       pltlegend=pltlegend,rgidintitle=rgidintitle)
         figs.append(fig)
-        fignames.append(f'rad_omfstd_normalized_{region}')
+        rgstr='_'.join(combinergs)
+        fignames.append(f'rad_omfstd_normalized_{rgstr}')
+    else:
+        for region in regions+sfctypes:
+            fig = plot_omf_std_normalized(dfinstr,[region],instruments,
+                                          pltlegend=pltlegend,rgidintitle=rgidintitle)
+            figs.append(fig)
+            fignames.append(f'rad_omfstd_normalized_{region}')
 
-    print ('plot omf bias')
-    for region in regions+sfctypes:
-        fig = plot_omf_bias(dfinstr.loc[ (dfinstr['region'] == region) ],region,instruments)
+    if plotbias:
+        print ('plot omf bias')
+        for region in regions+sfctypes:
+            fig = plot_omf_bias(dfinstr.loc[ (dfinstr['region'] == region) ],region,instruments)
+            figs.append(fig)
+            fignames.append(f'rad_omf_bias_{region}')
+    
+    if plotcount:
+        print ('plot data count')
+        fig = plot_obs_count(dfinstr,instruments)
         figs.append(fig)
-        fignames.append(f'rad_omf_bias_{region}')
-
-    print ('plot data count')
-    fig = plot_obs_count(dfinstr,instruments)
-    figs.append(fig)
-    fignames.append('rad_obs_count')
+        fignames.append('rad_obs_count')
 
     if save_figure:
         for fig,figname in zip(figs,fignames):

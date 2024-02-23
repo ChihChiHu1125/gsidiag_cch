@@ -262,12 +262,20 @@ def main():
             'D_2.5_cris': 's2022_C192_edmf0ens1_RcovdcrisR2p5',
             'D_2.5_cris_it2': 's2022_C192_edmf0ens1_RcovdcrisR2p5_it2'
             }
-    expstr='_EXPS'
-    exps=expstr.split('-')
-    sdate=datetime.datetime(_SYYYY,_SMM,_SDD,_SHH)
-    edate=datetime.datetime(_EYYYY,_EMM,_EDD,_EHH)
-    delta = datetime.timedelta(hours=_DELTAT)
-   
+
+    lgdlbl={'gfsexp': 'GFS_DA',
+            'replay': 'REPLAY',
+            'da_cntl': 'DA_CNTL',
+            'da_edmf1': 'DA_EDMF1',
+            'da_cntl_dedmfens': 'DA_CNTL_DEDMFENS',
+            'da_edmf1_dedmfens': 'DA_EDMF1_DEDMFENS',
+            'da_edmf1_dedmfens_Rcov': 'DA_EDMF1_DEDMFENS_RCOV'}
+
+    exps=['gfs','shield_replay4d','shield_cntl','shield_edmf1','shield_cntl_mpens','shield_edmf1_mpens']
+    sdate=datetime.datetime(2022,6,24,0)
+    edate=datetime.datetime(2022,7,31,0)
+    delta = datetime.timedelta(hours=6)
+
     """ ### observation type ### """
     """ aircraft UV: [230,231,233], T,Q: [130,131,133]
         recon: UV: 232, T,Q: 132 """
@@ -275,9 +283,10 @@ def main():
     """ rawwinsonde: UV: 220, T,Q: 120 """
     #obsplttyp={'uv': [220], 't': [120], 'q': [120]}
     """ all conventional without AMV """
-    #obsplttyp={'uv': [220,221,223,229,230,231,232,233,234,235,236,280,282,289,290], 't': [120,132,180,182], 'q': [120,132,180,182]}
+    obsplttyp={'uv': [220,221,223,229,230,231,232,233,234,235,236,280,282,289,290], 't': 'all', 'q': 'all'}
+    """ all conventional without AMV and aircraft T """
+    #obsplttyp={'uv': [220,221,223,229,230,231,232,233,234,235,236,280,282,289,290], 't': [120,132,180,182], 'q': 'all'}
     """ other options """
-    obsplttyp={'uv': 'all', 't': 'all', 'q': 'all'}
     #obsplttyp={'uv': '<=229', 't': '<=120', 'q': '<=120'}
     #obsplttyp={'uv': 'nonaircraft', 't': 'nonaircraft', 'q': 'nonaircraft'}
     obsvars=['gps']
@@ -378,6 +387,7 @@ def main():
                 pltvars=['obstype','obssubtype','lat','lon','height','time','qcmark','ause','omf','obs']
             else:
                 pltvars=['obstype','obssubtype','lat','lon','height','pressure','time','qcmark','ause','omf','obs']
+            """ same impact height can be on different pressure level """
             mergeon=['obstype','obssubtype','lat','lon','height','time']
         elif obs == 'q':
             pltvars=['obstype','obssubtype','lat','lon','pressure','time','qcmark','ause','omf','obs']
@@ -508,21 +518,21 @@ def main():
                         atypes=tmp['obstype'].unique().tolist()
                         print (f'final {obs} types ', sorted(atypes))
     
-                        dfdup = tmp[ tmp.duplicated() ].reset_index(drop=True)
-                        print ('# of duplicated record ', dfdup.shape[0], 'types ', dfdup.obstype.unique())
+                        #dfdup = tmp[ tmp.duplicated() ].reset_index(drop=True)
+                        #print ('# of duplicated record ', dfdup.shape[0], 'types ', dfdup.obstype.unique())
         
                         if sameassimobs:
                             print ('subset data assimilated in all exps')
-                            #print (tmp.drop_duplicates())
-                            #print (mergeon)
-                            tmpglb = tmp.drop_duplicates().set_index(mergeon)
-                            #print (tmpglb)
+                            tmpglb = tmp.set_index(mergeon)
+                            print ('# of record ', eid, tmpglb.shape[0])
+                            print (tmpglb.shape[0])
                             tmpglb.columns = ['{}{}'.format(c, f'_{eid}') for c in tmpglb.columns]
-                            print ('# of non-duplicated record ', eid, tmpglb.shape[0])
+                            tmp = tmpglb.drop_duplicates()
+                            print ('# of non-duplicated record ', eid, tmp.shape[0])
                             if e == 0:
-                                cntlpd = tmpglb
+                                dfglb = tmp
                             else:
-                                exppdlist.append(tmpglb)
+                                dfglb = dfglb.join(tmp, how='inner')
                         else:
                             tmpdf = tmp.reset_index(drop=True)
                             if windobs:
@@ -533,13 +543,10 @@ def main():
                                 dfexp[e] = tmpdf[['lat','height','pressure','omf','obs']]
                             else:
                                 dfexp[e] = tmpdf[['lat','pressure','omf']]
-    
+
                     if sameassimobs:
-                        print ('merged data')
-                        
-                        dfglb = cntlpd.join(exppdlist, how='inner') 
-                        dfglb.reset_index(inplace=True)
                         print ('data count after inner merge ', dfglb.shape[0])
+                        dfglb.reset_index(inplace=True)
                         for e, eid in enumerate(exps):
                             if windobs:
                                 tmp = dfglb[['lat','pressure',f'u_omf_{eid}',f'v_omf_{eid}',f'u_obs_{eid}',f'v_obs_{eid}']]
@@ -562,10 +569,9 @@ def main():
                     print ('compute OmF rms and bias')
                     tmpstats = []
                     for e, eid in enumerate(exps):
-                        print (eid)
                         tmp = statsvprofile(dfexp[e],obs,eid,cycdate)
-                        pd.set_option('display.max_columns', None)
-                        print (tmp)
+                        #pd.set_option('display.max_columns', None)
+                        #print (tmp)
                         if tmp is not None:
                             tmpstats.append(tmp)
                     if len(tmpstats) > 0:
@@ -580,7 +586,7 @@ def main():
 
                 print ('compute mean rms and bias over cycles')
                 dfstats = compute_rmsnorm_bias(dfcyc)
-                print (dfstats)
+                #print (dfstats)
 
                 """ save dataframe """
                 if savecsv:
@@ -602,7 +608,7 @@ def main():
         if plotrms:
             print (f'plot {region} OmF rms vertical profiles')
             fig = plib.plot_vprofile(dfobs,obsvars,exps,region,pbot,pbotq,pbotg,hbot,
-                                     stats='rms',gpsonalt=gpsonalt,RH=RH4q,
+                                     lgdlbl=lgdlbl,stats='rms',gpsonalt=gpsonalt,RH=RH4q,
                                      plotcount=plotcountwrms,pltytop=pltytop,
                                      colorlist=mc,plotanl=plotanl,subtitle=stitle,
                                      norm_by_cntl=norm_by_cntl,pltlegend=pltlegend)
@@ -612,14 +618,13 @@ def main():
                     fignames.append(f'{fprefix}{fprefix2}_rms_{region}{otype}_gpsonalt')
                 else: 
                     fignames.append(f'{fprefix}{fprefix2}_rms_{region}{otype}')
-                print (fignames)
             else:
                 print (f'no {obs} data available for {region}')
 
         if plotstd:
             print (f'plot {region} OmF std dev vertical profiles')
             fig = plib.plot_vprofile(dfobs,obsvars,exps,region,pbot,pbotq,pbotg,hbot,
-                                     stats='std',gpsonalt=gpsonalt,RH=RH4q,
+                                     lgdlbl=lgdlbl,stats='std',gpsonalt=gpsonalt,RH=RH4q,
                                      plotcount=plotcountwrms,pltytop=pltytop,
                                      colorlist=mc,plotanl=plotanl,subtitle=stitle,
                                      norm_by_cntl=norm_by_cntl,pltlegend=pltlegend)
@@ -637,7 +642,7 @@ def main():
         if plotbias:
             print ('plot OmF bias vertical profiles')
             fig = plib.plot_vprofile(dfobs,obsvars,exps,region,pbot,pbotq,pbotg,hbot,
-                                     stats='bias',gpsonalt=gpsonalt,RH=RH4q,
+                                     lgdlbl=lgdlbl,stats='bias',gpsonalt=gpsonalt,RH=RH4q,
                                      pltytop=pltytop,colorlist=mc,plotanl=plotanl,
                                      norm_by_cntl=False,pltlegend=pltlegend,
                                      subtitle=stitle)
@@ -657,7 +662,7 @@ def main():
                 based on impact height, so data count can be slightly different for different 
                 model, even though sameassimobs is True """
             fig = plib.plot_vprofile(dfobs,obsvars,exps,region,pbot,pbotq,pbotg,hbot,
-                                     stats='counts',gpsonalt=gpsonalt,RH=RH4q,
+                                     lgdlbl=lgdlbl,stats='counts',gpsonalt=gpsonalt,RH=RH4q,
                                      pltytop=pltytop,colorlist=mc,plotanl=plotanl,
                                      norm_by_cntl=False,subtitle=stitle)
             if fig is not None:

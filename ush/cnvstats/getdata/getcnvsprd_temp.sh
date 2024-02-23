@@ -7,7 +7,7 @@
 #SBATCH --tasks-per-node=1
 #SBATCH --cpus-per-task=1
 #SBATCH -o /scratch2/GFDL/gfdlscr/Mingjing.Tong/gsidiag/ush/cnvstats/getdata/getcnvsprd.log
-#SBATCH --export=sdate=2022062918,edate=2022063000,exp='expid',datahome='/scratch2/GFDL/gfdlscr/Mingjing.Tong/scrub/CovSPRD'
+#SBATCH --export=sdate=2022062918,edate=2022063000,delt=6,exp='expid',datahome='/scratch2/GFDL/gfdlscr/Mingjing.Tong/scrub/CovSPRD'
 
 set -x
 
@@ -28,7 +28,7 @@ while [[ $cdate -le $edate ]]; do
      mv ./enkfgdas.${ymd}/${hh}/atmos/gdas.t${hh}z.cnvstat.ensmean ./cnvstat.ensmean.gdas.${cdate}
      rm -rf ./enkfgdas.$ymd
    fi
-   cdate=`$ndate +6 $cdate`
+   cdate=`$ndate +${delt} $cdate`
 done
    
 exit
