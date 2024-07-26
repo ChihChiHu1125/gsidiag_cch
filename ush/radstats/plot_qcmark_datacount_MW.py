@@ -31,19 +31,21 @@ def qcbarplot(df,exps,instr,channel,region='GLB'):
             53.0: 'deep_conv', 54: 'SI'} 
 
     fig, ax = plt.subplots()
-    for e, exp in enumerate(exps):
-        dfexp=df.loc[exp].rename(columns={"count": exp})
-        #print (dfexp)
-        if e == 0:
+
+    e = 0
+    for exp in exps:
+        if exp in df.index.get_level_values('experiment').to_list():
+            e += 1
+            dfexp=df.loc[exp].rename(columns={"count": exp})
+        if e == 1:
             qcmark = dfexp
-        else:
+        elif e > 1:
             qcmark = pd.concat([qcmark, dfexp], axis=1)
 
     qcmark.rename(index=qcflag,inplace=True)
-    print (qcmark)
 
     qcmark.plot.bar(ax=ax,rot=0)
- 
+
     plt.xlabel("qc type")
     plt.ylabel("obs count")
 
@@ -55,7 +57,7 @@ def main():
 
     global mx, my, glon, glat, meshsize
 
-    datahome = '/scratch2/NCEPDEV/stmp3/Mingjing.Tong/TbOMF'
+    datahome = '/scratch2/GFDL/gfdlscr/Mingjing.Tong/scrub/radstats'
     fighome = '/scratch2/GFDL/gfdlscr/Mingjing.Tong/gsidiag/ush/radstats/figures/QCmark'
     expids={'re': 'omf_re_qlqi', 'psu_qlqi': 'omf_psu_qlqi', 'dda': 'omf_dda_qlqi',
             're_a': 'omf_re_allq', 'psu_a': 'omf_psu_allq', 'dda_a': 'omf_dda_allq',
@@ -63,21 +65,25 @@ def main():
             'gfs_dda_a': 'omf_gfs_dda_allq',
             'sda': 'sda_C192_cpsd_aero_hord5nord3', 'gfs': 'v16p2_C192c',
             'psu': 'omf_psu_allq_gfdl', 'gfdl': 'omf_dda_allq_gfdl',
-            'gfdlold': 'omf_dda_allq_gfdlold', 'arts': 'omf_dda_allq_arts'}
-    exps=['psu','gfdl','gfdlold','arts']
+            'gfdlold': 'omf_dda_allq_gfdlold', 'arts': 'omf_dda_allq_arts',
+            'GSIv16': 's2022_C192_v2p5_edmf1ens0',
+            'crtm2.3': 'crtm_2.3.0',
+            'crtm2.4': 'crtm_2.4.0'}
+    #exps=['psu','gfdl','gfdlold','arts']
+    exps=['crtm2.3','crtm2.4']
     gesanl='ges'
-    sdate=datetime.datetime(2022,7,3,0)
-    edate=datetime.datetime(2022,7,3,0)
+    sdate=datetime.datetime(2022,7,1,0)
+    edate=datetime.datetime(2022,7,1,0)
     delta = datetime.timedelta(hours=6)
-    nonclear = True
+    nonclear = False
     pltvars=['qcmark']
-    instrument='atms'
+    instrument='amsua'
     #channels = [139,180,252,305,528,1449,1881,1924]
-    channels=[1,2,3,4,5,6,16,17,18,19,20,21,22]
-    #channels=[2]
+    #channels=[1,2,3,4,5,6,16,17,18,19,20,21,22]
+    channels=[1,2,5,8,10,15]
     region_plot=False
 
-    save_figure=True
+    save_figure=False
 
     if not os.path.exists(fighome):
         os.makedirs(fighome)
@@ -92,7 +98,7 @@ def main():
 
     expdf=pd.DataFrame()
     for exp in exps:
-        datadir=f'{datahome}/{expids[exp]}'
+        datadir=f'{datahome}/{expids[exp]}/{instrument}'
         print (datadir)
         cdate = sdate
         while cdate <= edate:
@@ -145,7 +151,6 @@ def main():
     df=qctmp[['experiment','channel','qcmark','count']]
     print (df)
     qc_count = df.groupby(['experiment','channel','qcmark']).sum()
-    print (qc_count)
 
     qc_nh = expdf.loc[ (expdf['qcmark'] != 0) & (expdf['lat'] > 25.0) ]
     df = qc_nh[['experiment','channel','qcmark','count']]
@@ -160,26 +165,29 @@ def main():
     qc_tr_count = df.groupby(['experiment','channel','qcmark']).sum()
 
     for ch in channels:
-        print (ch)
         qc_ch=qc_count.xs(ch, level=1, axis=0)
         fig = qcbarplot(qc_ch,exps,instrument,ch)
         figs.append(fig)
         fignames.append(f'qc_count_ch{ch}')
+        
         if region_plot:
             qc_ch=qc_nh_count.xs(ch, level=1, axis=0)
-            fig = qcbarplot(qc_ch,exps,instrument,ch,region='NH')
-            figs.append(fig)
-            fignames.append(f'qc_nh_count_ch{ch}')
-
+            if len(qc_ch) > 0:
+                fig = qcbarplot(qc_ch,exps,instrument,ch,region='NH')
+                figs.append(fig)
+                fignames.append(f'qc_nh_count_ch{ch}')
+    
             qc_ch=qc_sh_count.xs(ch, level=1, axis=0)
-            fig = qcbarplot(qc_ch,exps,instrument,ch,region='SH')
-            figs.append(fig)
-            fignames.append(f'qc_sh_count_ch{ch}')
+            if len(qc_ch) > 0:
+                fig = qcbarplot(qc_ch,exps,instrument,ch,region='SH')
+                figs.append(fig)
+                fignames.append(f'qc_sh_count_ch{ch}')
 
             qc_ch=qc_tr_count.xs(ch, level=1, axis=0)
-            fig = qcbarplot(qc_ch,exps,instrument,ch,region='TR')
-            figs.append(fig)
-            fignames.append(f'qc_tr_count_ch{ch}')
+            if len(qc_ch) > 0:
+                fig = qcbarplot(qc_ch,exps,instrument,ch,region='TR')
+                figs.append(fig)
+                fignames.append(f'qc_tr_count_ch{ch}')
 
 
     if save_figure:

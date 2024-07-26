@@ -13,6 +13,7 @@ from cartopy.mpl.gridliner import LONGITUDE_FORMATTER, LATITUDE_FORMATTER
 import pandas as pd
 import matplotlib.gridspec as gridspec
 import matplotlib.ticker as ticker
+from matplotlib import container
 from cartopy.feature.nightshade import Nightshade
 from mpl_toolkits.axes_grid1 import make_axes_locatable
 import seaborn as sns
@@ -189,7 +190,8 @@ def plot_vprofile(dfin,obsvars,expids,region,pbot,pbotq,pbotg,hbot,
                   lgdlbl=None,stats='rms',gpsonalt=True,RH=True,
                   plotcount=False,pltytop=None,colorlist=None,
                   plotanl=False,norm_by_cntl=True,pltlegend=True,
-                  pltplabel=False,subtitle=''):
+                  pltplabel=False,subtitle='',alphalist=None,
+                  linestyles=None):
 
     """ plot vertical profile of fit to obs """
 
@@ -200,22 +202,22 @@ def plot_vprofile(dfin,obsvars,expids,region,pbot,pbotq,pbotg,hbot,
     else:
         tlgdlbl=lgdlbl
     fontsize=10
-    lw=2.0
+    lw=1.0
     if len(obsvars) <= 3:
         if len(obsvars) == 1:
             fig = plt.figure(figsize=(4,3))
-            fontsize=8
-            lw=1.0
+            fontsize=10
+            #lw=1.0
         else:
             fig = plt.figure(figsize=(10,8))
         gs = gridspec.GridSpec(1,len(obsvars))
         plt.subplots_adjust(bottom=0.15, left=0.15)
     elif len(obsvars) == 4:
-        fig = plt.figure(figsize=(10,10))
+        fig = plt.figure(figsize=(6,6))
         gs = gridspec.GridSpec(2,2)
     else:
         fontsize=8
-        lw=1.0
+        #lw=1.0
         fig = plt.figure(figsize=(10,6))
         gs = gridspec.GridSpec(2,3)
 
@@ -224,16 +226,28 @@ def plot_vprofile(dfin,obsvars,expids,region,pbot,pbotq,pbotg,hbot,
     else:
         mc = ['k', 'r', 'b', 'g', 'm','c','y']
 
+    if alphalist is not None:
+        alpha = alphalist
+    else:
+        alpha = 7*[1.0]
+
+    print ('alpha ', alpha)
+
+    if linestyles is not None:
+        linestyle = linestyles 
+    else:
+        linestyle = 7 * ['-']
+
     if plotanl:
         gesanl=['ges','anl']
     else:
         gesanl=['ges']
 
-    alpha = 0.5
     nempty=0
     yb=pbot.tolist()
     unit=''
     opltytop=pltytop
+    figlegend = (pltlegend and len(obsvars) == 5)
     for i, obs in enumerate(obsvars):
         plabel,unit,yb,obslabel,opltytop=obs_attributes(obs,pbot,pbotq,pbotg,hbot,pltytop=pltytop,RH=RH)
         ax = plt.subplot(gs[i])
@@ -262,10 +276,12 @@ def plot_vprofile(dfin,obsvars,expids,region,pbot,pbotq,pbotg,hbot,
                 yindex = np.arange(len(ylb))
                 #print ('yidx', yidx)
                 #print ('yindex ', yindex)
-                lines=[]
                 for e,exp in enumerate(expids):
-                    tlabel=f'{tlgdlbl[exp]}_{loop}'
-                    #print (list(df.columns))
+                    if i == 0 or not figlegend: 
+                        #tlabel=f'{tlgdlbl[exp]}_{loop}'
+                        tlabel=tlgdlbl[exp]
+                    else:
+                        tlabel=None
                     if stats != 'bias' and norm_by_cntl:
                         if e > 0:
                             if f'ci_{stats}_{exp}' in df.columns:
@@ -278,21 +294,23 @@ def plot_vprofile(dfin,obsvars,expids,region,pbot,pbotq,pbotg,hbot,
                                 tsnorm=snorm
                             else:
                                 tsnorm=snorm[::-1]
-                            #print (tsnorm)
+                            print (obs, exp, linestyle[e])
                             if ci is None:
-                                linex = ax.plot(tsnorm, a, marker='o', label=tlgdlbl[exp], color=mc[e], mfc=mc[e], mec=mc[e],
-                                                linewidth=lw, alpha=alpha)
+                                ax.plot(tsnorm, a, marker='o', label=tlabel, color=mc[e], mfc=mc[e], mec=mc[e],
+                                        linewidth=lw, alpha=alpha[e], ls=linestyle[e])
                             else:
                                 if obs == 'gps' and gpsonalt:
                                     tci=ci
                                 else:
                                     tci=ci[::-1]
                                 tyidx=a+(e-1)*0.05
-                                linex = ax.errorbar(tsnorm, tyidx, xerr=tci, label=tlgdlbl[exp], color=mc[e], linewidth=lw,
-                                                    elinewidth=lw)
-                            lines.append(linex)
+                                """ this is a ugly patch to plot legend without errorbar """
+                                ax.plot(tsnorm, tyidx, label=tlabel, color=mc[e], linewidth=lw,
+                                        alpha=alpha[e], ls=linestyle[e])
+                                ax.errorbar(tsnorm, tyidx, xerr=tci, color=mc[e], linewidth=lw,
+                                            elinewidth=lw, alpha=alpha[e], ls=linestyle[e])
                         else:
-                            plt.vlines(100.,a[0],a[-1],colors='k',linestyles='--',linewidth=lw,label=None)
+                            plt.vlines(100.,a[0],a[-1],colors='k',linestyles=linestyle[0],linewidth=lw,label=None)
                             if stats == 'std':  
                                 ax.set_xlabel('normalized OmB std. dev. (%)',fontsize=fontsize)
                             else:
@@ -304,18 +322,18 @@ def plot_vprofile(dfin,obsvars,expids,region,pbot,pbotq,pbotg,hbot,
                         else:
                             tprofile=profile[::-1]
                         ax.plot(tprofile, a, marker='o', label=tlabel, color=mc[e], mfc=mc[e], mec=mc[e],
-                                ls=tls,linewidth=lw, alpha=alpha) 
-                        if e == 0:
-                            if stats == 'rms':
-                                ax.set_xlabel(f'rms of OmF {unit}',fontsize=fontsize)
-                            elif stats == 'std':
-                                ax.set_xlabel(f'std of OmF {unit}',fontsize=fontsize)
-                            elif stats == 'bias':
-                                plt.vlines(0.,a[0],a[-1],colors='k',linestyles='-',linewidth=lw,label=None)
-                                ax.set_xlabel(f'OmF bias {unit}')
-                            else:
-                                ax.set_xlabel(f'mean observation count',fontsize=fontsize)
-    
+                                ls=linestyle[e],linewidth=lw, alpha=alpha[e], markersize=3) 
+                    if e == 0:
+                        if stats == 'rms':
+                            ax.set_xlabel(f'rms of OmF {unit}',fontsize=fontsize)
+                        elif stats == 'std':
+                            ax.set_xlabel(f'std of OmF {unit}',fontsize=fontsize)
+                        elif stats == 'bias':
+                            plt.vlines(0.,a[0],a[-1],colors='k',linestyles='-',linewidth=lw,label=None)
+                            ax.set_xlabel(f'OmF bias {unit}')
+                        else:
+                            ax.set_xlabel(f'mean observation count',fontsize=fontsize)
+
                 profcount = df[f'counts_{expids[0]}'].values
                 if obs == 'gps' and gpsonalt:
                     j=0
@@ -343,15 +361,17 @@ def plot_vprofile(dfin,obsvars,expids,region,pbot,pbotq,pbotg,hbot,
                     ax2.set_xlabel('count', color = color, fontsize=fontsize)
                     profile=df[f'counts_{expids[0]}'].values 
                     if obs == 'gps' and gpsonalt:
-                        ax2.plot(profile, a, 'k-', label='counts', linewidth=2.0, alpha=alpha)
+                        ax2.plot(profile, a, 'k-', label='counts', linewidth=2.0, alpha=alpha[e])
                     else:
-                        ax2.plot(profile[::-1], a, 'k-', label='counts', linewidth=2.0, alpha=alpha)
+                        ax2.plot(profile[::-1], a, 'k-', label='counts', linewidth=2.0, alpha=alpha[e])
                     ax2.tick_params(axis ='x', labelcolor = color)
 
-                if pltlegend and len(obsvars) != 5 and i == len(obsvars) - 1:
+                if not figlegend and i == len(obsvars) - 1:
                     ax.legend(frameon=False,fontsize='small',numpoints=1,
                               handletextpad=1.0,borderpad=0.0)
-             
+                    #ax.legend(frameon=False,fontsize=6,numpoints=1,
+                    #          handletextpad=0.5,handlelength=1.0,borderpad=0.0,loc=2)
+
                 if obs == 'gps' and gpsonalt:
                     ax.yaxis.set_ticks(yindex[::3])
                     ax.yaxis.set_ticklabels(ylb[::3])
@@ -378,8 +398,23 @@ def plot_vprofile(dfin,obsvars,expids,region,pbot,pbotq,pbotg,hbot,
         plt.xticks(fontsize=fontsize)
         plt.yticks(fontsize=fontsize)
 
-    if pltlegend and len(obsvars) == 5:
-        fig.legend(handles=lines, loc='center', bbox_to_anchor=(0.85, 0.3), frameon=False)
+        """ the following only works only if marker is included in the plot
+        if figlegend and i == 0:
+            new_handles = []
+            handles, labels = ax.get_legend_handles_labels()
+            for h in handles:
+                #only need to edit the errorbar legend entries
+                if isinstance(h, container.ErrorbarContainer):
+                    print (h)
+                    print (h[0], h[1], h[2]) 
+                    new_handles.append(h[0])
+                else:
+                    new_handles.append(h)
+        """
+
+    if figlegend:
+        #fig.legend(handles=new_handles,loc='center',bbox_to_anchor=(0.85, 0.3),frameon=False)
+        fig.legend(loc='center',bbox_to_anchor=(0.85, 0.3),frameon=False)
 
     if nempty == len(obsvars):
         fig = None

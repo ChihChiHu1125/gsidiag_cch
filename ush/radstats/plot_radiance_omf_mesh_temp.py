@@ -22,7 +22,7 @@ def define_mesh():
 
 def getmeshval(lonx,latx,rlat,rlon,omf,errinv=None):
 
-    imesh = np.zeros(glon.shape,dtype=np.int8)
+    imesh = np.zeros(glon.shape,dtype=np.int32)
     omfmesh = np.zeros(glon.shape)
     for i in range(omf.shape[0]):
         ixm = (np.abs(rlon[i]-lonx)).argmin()
@@ -169,7 +169,7 @@ def main():
                 sys.exit(f'{datadir} not exist')
             for ch in channels:
                 avgomf[ch] = np.zeros(glon.shape)
-                icmesh[ch] = np.zeros(glon.shape,dtype=np.int8)
+                icmesh[ch] = np.zeros(glon.shape,dtype=np.int32)
                 print ('icmesh ', icmesh[ch].max(), icmesh[ch].min())
             cdate = sdate
             while cdate <= edate:

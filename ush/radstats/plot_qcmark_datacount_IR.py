@@ -62,18 +62,21 @@ def assimcountplot(df,exps,instr,channel,wndic,region=False):
 
     fig, ax = plt.subplots()
     for e, exp in enumerate(exps):
+        print (exp)
         dfexp=df.xs(exp, level=1, axis=0).rename(columns={"count": exp})
+        print (dfexp)
         if e == 0:
             assim = dfexp.rename(columns={"count": exp})
         else:
             assim = pd.concat([assim, dfexp], axis=1)
+    print (assim)
     assim.plot.bar(ax=ax,rot=0)
 
-    print (assim)
     if region:
         ax.set_xlabel("region",fontsize=10)
     else:
         ax.set_xlabel("surface type",fontsize=10)
+
     ax.set_ylabel("assim count",fontsize=10)
     plt.title(f'{instr} channel {channel} wavenumber {wndic[channel]} assim data count')
 
@@ -85,7 +88,6 @@ def main():
 
     sfclist = ['ocean','land','ice','snow'] 
     rglist = ['GB','NH','SH','TR']
-    #datahome = '/scratch2/NCEPDEV/stmp3/Mingjing.Tong/TbOMF'
     datahome = '/scratch2/GFDL/gfdlscr/Mingjing.Tong/scrub/radstats'
     csvdir='/scratch2/GFDL/gfdlscr/Mingjing.Tong/gsidiag/ush/radstats/data'
     os.makedirs(csvdir, exist_ok=True)
@@ -97,25 +99,28 @@ def main():
             'sda': 'sda_C192_cpsd_aero_hord5nord3', 'gfs': 'v16p2_C192c',
             'psu': 'omf_psu_allq_gfdl', 'gfdl': 'omf_dda_allq_gfdl',
             'gfdlold': 'omf_dda_allq_gfdlold', 'arts': 'omf_dda_allq_arts'}
-    expids={'gfs': 'v16p2_C192d', 'shield': 's2022_C192_v2p5_edmf1ens0'}
-    exps=['gfs','shield']
+    expids={'gfs': 'v16p2_C192d', 'shield': 's2022_C192_v2p5_edmf1ens0',
+            'GSIv16': 's2022_C192_v2p5_edmf1ens0',
+            'GSInew': 's2022_C192_da2024test'}
+    exps=['GSIv16','GSInew']
     gesanl='ges'
     sdate=datetime.datetime(2022,7,1,0)
     edate=datetime.datetime(2022,7,1,0)
     delta = datetime.timedelta(hours=6)
     pltvars=['qcmark']
-    instrument='iasi'
+    instrument='cris'
     if instrument == 'iasi':
         channels=[154,173,262,296,323,345,573,867,2321,2701,2958,3049]
     else:
         channels=[55,63,97,111,121,129,187,224,342,742,890,995,1022]
+    channels=[24]
     region_plot=True
 
     """ read data setup """
-    readcsv=False
+    readcsv=True
 
     """ figure setup """
-    save_figure=True
+    save_figure=False
 
     if not os.path.exists(fighome):
         os.makedirs(fighome)
@@ -131,9 +136,13 @@ def main():
                 'omf':'Obs_Minus_Forecast_adjusted', 'errinv': 'Inverse_Observation_Error'}
 
     if readcsv:
-        """ read wavenumber """
-        wndic=pd.read_csv(f'{csvdir}/wavenumber_{instrument}.csv',header=None,index_col=0,squeeze=True).to_dict()
-        #print (wndic)
+        print (' read wavenumber ')
+        wndf = pd.read_csv(f'{csvdir}/wavenumber_{instrument}.csv',header=None,index_col=0)
+        wndf.columns = ['wavenumber']
+        #print (wndf)
+        wndic=wndf.to_dict()['wavenumber']
+        print (wndic)
+        print (wndic[24])
 
         """ read QC mark count """
         csvfile=f'{csvdir}/qcmark_{instrument}.csv'
@@ -144,6 +153,7 @@ def main():
         else:
             print (f'{csvfile} not exist')
             raise Exception(f'{csvfile} not exist')
+        print ('qc_count')
         print (qc_count)
 
         csvfile=f'{csvdir}/assim_count_{instrument}.csv'
@@ -154,6 +164,7 @@ def main():
         else:
             print (f'{csvfile} not exist')
             raise Exception(f'{csvfile} not exist')
+        print ('assim_count')
         print (assim_count)
 
         if region_plot:
@@ -340,26 +351,36 @@ def main():
     """ starts to plot """
     for ch in channels:
         print (f'plot channel {ch}')
-        qc_ch=qc_count.xs(ch, level=2, axis=0)
-        fig = qccountplot(qc_ch,exps,instrument,ch,wndic)
-        figs.append(fig)
-        fignames.append(f'qc_count_ch{ch}')
+        if ch in qc_count.index.get_level_values('channel').to_list():
+            qc_ch=qc_count.xs(ch, level=2, axis=0)
+            fig = qccountplot(qc_ch,exps,instrument,ch,wndic)
+            figs.append(fig)
+            fignames.append(f'qc_count_ch{ch}')
+        else:
+            print (f'channel {ch} not in qc data')
 
-        assim_ch=assim_count.xs(ch, level=2, axis=0)
-        fig = assimcountplot(assim_ch,exps,instrument,ch,wndic)
-        figs.append(fig)
-        fignames.append(f'assim_count_ch{ch}')
+        if ch in assim_count.index.get_level_values('channel').to_list():
+            assim_ch=assim_count.xs(ch, level=2, axis=0)
+            print (assim_ch)
+            fig = assimcountplot(assim_ch,exps,instrument,ch,wndic)
+            figs.append(fig)
+            fignames.append(f'assim_count_ch{ch}')
+        else:
+            print (f'channel {ch} not in assim data')
 
         if region_plot:
-            qc_ch=qc_count_rg.xs(ch, level=2, axis=0)
-            fig = qccountplot(qc_ch,exps,instrument,ch,wndic,region=True)
-            figs.append(fig)
-            fignames.append(f'qc_count_rg_ch{ch}')
+            print ('regional plot')
+            if ch in qc_count.index.get_level_values('channel').to_list():
+                qc_ch=qc_count_rg.xs(ch, level=2, axis=0)
+                fig = qccountplot(qc_ch,exps,instrument,ch,wndic,region=True)
+                figs.append(fig)
+                fignames.append(f'qc_count_rg_ch{ch}')
     
-            assim_ch=assim_count_rg.xs(ch, level=2, axis=0)
-            fig = assimcountplot(assim_ch,exps,instrument,ch,wndic,region=True)
-            figs.append(fig)
-            fignames.append(f'assim_count_rg_ch{ch}')
+            if ch in assim_count.index.get_level_values('channel').to_list():
+                assim_ch=assim_count_rg.xs(ch, level=2, axis=0)
+                fig = assimcountplot(assim_ch,exps,instrument,ch,wndic,region=True)
+                figs.append(fig)
+                fignames.append(f'assim_count_rg_ch{ch}')
 
     if save_figure:
         for fig,figname in zip(figs,fignames):

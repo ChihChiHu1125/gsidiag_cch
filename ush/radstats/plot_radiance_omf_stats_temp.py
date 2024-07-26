@@ -115,10 +115,10 @@ def plot_omf_bias(dfin,region,instrlist):
         df = dfin.loc[instr][biascols].rename(columns=biasnmmap)
         ax = plt.subplot(gs[i])
         if i != 0:
-            df.plot(ax=ax,kind='barh',width=0.9,color=lc,alpha=alpha,
+            df.plot(ax=ax,kind='barh',width=0.9,color=lc,alpha=alpha[0],
                     edgecolor='k',linewidth=0.0,legend=False)
         else:
-            df.plot(ax=ax,kind='barh',width=0.9,color=lc,alpha=alpha,
+            df.plot(ax=ax,kind='barh',width=0.9,color=lc,alpha=alpha[0],
                     edgecolor='k',linewidth=0.0)
         yindex=df.index.values.tolist()
         if instr == 'airs' or instr == 'cris' or instr == 'iasi':
@@ -207,7 +207,7 @@ def plot_obs_count(dfin,instrlist):
 
         for region in list(dfrg.columns.values):
             count = dfrg[region].values
-            ax.plot(count, a, linewidth=2.0, alpha=alpha, label=region)
+            ax.plot(count, a, linewidth=2.0, alpha=alpha[0], label=region)
             """
             if region == 'GLB' and (instr == 'airs' or instr == 'iasi' or instr == 'cris'):
                 ax2 = ax.twinx()
@@ -253,18 +253,17 @@ def plot_omf_std_normalized(dfin,regions,instrlist,pltlegend=True,rgidintitle=Tr
     """ plot normalized omf standard deviation """
     
     if len(regions) == 1 and rgidintitle:
-        rgtitle=region
+        rgtitle=regions[0]
     else:
         rgtitle=''
     fontsize=10
-    lstyles=['-','--','-.',':']
     lw=1.0
     nax = len(instruments)
     if nax == 1:
         fig = plt.figure(figsize=(4,3))
         fontsize=8
         rgtitle=''
-        lw=1.0
+        #lw=1.0
         gs = gridspec.GridSpec(1,1)
         plt.subplots_adjust(bottom=0.15, left=0.15)
     elif nax <= 3:
@@ -291,10 +290,14 @@ def plot_omf_std_normalized(dfin,regions,instrlist,pltlegend=True,rgidintitle=Tr
         if instr in dfinstrlist:
             tinstrs.append(instr)
 
+    figlegend = (pltlegend and (nax == 5 or nax == 8))
+    print ('figlegend ', nax, figlegend)
     for i, instr in enumerate(tinstrs):
+        print (instr)
         ax = plt.subplot(gs[i])
         lines=[]
         for j, rg in enumerate(regions):
+            print (rg)
             df = dfnew.xs((instr,rg),level=("instrument","region"))
             if j == 0:
                 yindex=df.index.values.tolist()
@@ -306,6 +309,7 @@ def plot_omf_std_normalized(dfin,regions,instrlist,pltlegend=True,rgidintitle=Tr
                         y2index.append(f'{ch}, {wn}')
                     yindex = y2index
             for e, exp in enumerate(exps[1:]):
+                print (exp)
                 e1=e+1
                 if f'ci_{exp}' in df.columns:
                     if instr == 'iasi':
@@ -334,16 +338,22 @@ def plot_omf_std_normalized(dfin,regions,instrlist,pltlegend=True,rgidintitle=Tr
                 if len(regions) > 1:
                     tlbl=f'{exp}_{rg}'
                 else:
-                    tlbl=exp
+                    if lgdlbl is not None:
+                        tlbl=lgdlbl[exp]
+                    else:
+                        tlbl=exp
+                if figlegend and i != 0:
+                    tlbl=None
                 if ci is None:
-                    linex = ax.plot(stdnorm, ya, marker='o', label=tlbl, color=mc[e1], mfc=mc[e1], mec=mc[e1],
-                                    linewidth=lw-j*0.5,alpha=alpha)
+                    ax.plot(stdnorm, ya, marker='o', label=tlbl, color=mc[e1], mfc=mc[e1], mec=mc[e1],
+                            linewidth=lw-j*0.5,alpha=alpha[e1],ls=linestyle[e1])
                 else:
-                    linex = ax.errorbar(stdnorm, ya, xerr=ci, label=tlbl, color=mc[e1], linewidth=lw-j*0.5,
-                                        elinewidth=lw-j*0.5)
-                lines.append(linex)
+                    ax.plot(stdnorm, ya, label=tlbl, color=mc[e1], linewidth=lw-j*0.5,
+                            alpha=alpha[e1],ls=linestyle[e1])
+                    ax.errorbar(stdnorm, ya, xerr=ci, color=mc[e1], linewidth=lw-j*0.5,
+                                elinewidth=lw-j*0.5,alpha=alpha[e1],ls=linestyle[e1])
     
-        if pltlegend and nax != 5 and nax != 8 and i == 0:
+        if not figlegend and i == 0:
             ax.legend(frameon=False,fontsize='small',numpoints=1,
                       handletextpad=1.0,borderpad=0.0)
 
@@ -376,9 +386,9 @@ def plot_omf_std_normalized(dfin,regions,instrlist,pltlegend=True,rgidintitle=Tr
 
     if pltlegend:
         if nax == 5:
-            fig.legend(handles=lines, loc='center', bbox_to_anchor=(0.85, 0.3), frameon=False)
+            fig.legend(loc='center', bbox_to_anchor=(0.85, 0.3), frameon=False)
         elif nax == 8:
-            fig.legend(handles=lines, loc='center', bbox_to_anchor=(0.78, 0.25), frameon=False)
+            fig.legend(loc='center', bbox_to_anchor=(0.78, 0.25), frameon=False)
 
     return fig
             
@@ -391,7 +401,7 @@ def main():
         that are not detected by qc mark """
       
     global instruments, exps, mc, alpha, regions, sfctypes, wvnummap
-    global pannellabel
+    global pannellabel, lgdlbl, linestyle
 
     statvars = {'lat': 'Latitude', 'lon': 'Longitude', 'time': 'Obs_Time', 
                 'channel': 'Channel_Index','scana': 'Scan_Position',
@@ -403,7 +413,14 @@ def main():
     mergeon = ['lat','lon','time','channel','scana','fwater','fland']
     idxlist = ['sensor','lat','lon','time','channel','scana']
     mc = ['k', 'r', 'b', 'g', 'm','c','y']
-    alpha = 0.8
+    mc = ['k', 'r', 'b', 'r', 'b']
+    alpha = [1.0,0.5,0.5,1.0,1.0]
+    alpha = [1.0]
+    if len(alpha) == 1:
+        alpha = 7*alpha
+    linestyle = [ '--','--','--','-','-']
+    if len(linestyle) == 1:
+        linestyle = 7 * linestyle 
 
     """ directories setup """
     datahome = '/scratch2/GFDL/gfdlscr/Mingjing.Tong/scrub/radstats'
@@ -413,8 +430,8 @@ def main():
     os.makedirs(fighome, exist_ok=True)
 
     """ experiment setup """
-    expids={'GFS_DA': 'v16p2_C192d', 'DA_CNTL': 's2022_C192_v2',
-            'DA_EDMF0': 's2022_C192_edmf0',
+    expids={'GFS_DA': 'v16p2_C192d', 'DA_CNTL0': 's2022_C192_v2',
+            'DA_CNTL': 's2022_C192_edmf0',
             'DA_EDMF1': 's2022_C192_v2p5_emdfdf',
             'DA_CNTL_DEDMFENS': 's2022_C192_v2p5_edmfens',
             'DA_EDMF1_DEDMFENS': 's2022_C192_v2p5_edmf1ens0',
@@ -434,12 +451,23 @@ def main():
             'D_2.0_QCold': 's2022_C192_edmf0ens1_RcovdcrisR2p0_QCold',
            }
 
+    lgdlbl={'gfsexp': 'GFS_DA',
+            'da_cntl': 'DA_CNTL',
+            'da_edmf1': 'DA_EDMF1',
+            'da_cntl_dedmfens': 'DA_CNTL_DEDMFENS',
+            'da_edmf1_dedmfens': 'DA_EDMF1_DEDMFENS',
+            'da_edmf1_dedmfens_Rcov': 'DA_EDMF1_DEDMFENS_RCOV'}
+    lgdlbl=None
+
     expstr='_EXPS'
     exps=expstr.split('-')
     sdate=datetime.datetime(_SYYYY,_SMM,_SDD,_SHH)
     edate=datetime.datetime(_EYYYY,_EMM,_EDD,_EHH)
     delta = datetime.timedelta(hours=_DELTAT)
-    allowmissingcycle = False
+    allowmissingcycle = True
+    if len(exps) > len(alpha) or len(exps) > len(linestyle) or len(exps) > len(mc):
+        raise SystemExit('check alpha and linestyle and mc')
+
 
     """ observation setup """
     instrstr='_INSTR'
@@ -452,7 +480,7 @@ def main():
 
     """ read data setup """
     readcsv=_READCSV
-    rdexpdir=None
+    rdexpdir="_RDEXPDIR"
     savecsv=True
 
     """ plot setup """

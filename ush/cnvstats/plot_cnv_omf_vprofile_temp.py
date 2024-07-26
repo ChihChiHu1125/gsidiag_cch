@@ -223,6 +223,7 @@ def main():
     htop=hbot+1.0
 
     regions = ['GLB','NH','SH','TR']
+    regions = ['GLB']
 
     """ ############################### """
     """ ### start to edit form here ### """
@@ -240,8 +241,8 @@ def main():
     expids={'GFS_DA': 'v16p2_C192d',
             'REPLAY': 's2022_C192_expv16rp4d',
             'REPLAY_EDMF1': 's2022_C192_edmfdf_expv16rp4d',
-            'DA_CNTL': 's2022_C192_v2',
-            'DA_EDMF0': 's2022_C192_edmf0',
+            'DA_CNTL0': 's2022_C192_v2',
+            'DA_CNTL': 's2022_C192_edmf0',
             'DA_EDMF1': 's2022_C192_v2p5_emdfdf',
             'DA_CNTL_DEDMFENS': 's2022_C192_v2p5_edmfens',
             'DA_EDMF1_DEDMFENS': 's2022_C192_v2p5_edmf1ens0',
@@ -266,7 +267,7 @@ def main():
             'D_2.5_cris_it2': 's2022_C192_edmf0ens1_RcovdcrisR2p5_it2'
             }
 
-    """ use different name for legend 
+    """ use different name for legend
     lgdlbl={'gfsexp': 'GFS_DA',
             'replay': 'REPLAY',
             'replay_edmf1': 'REPLAY_EDMF1',
@@ -315,15 +316,26 @@ def main():
 
     """ ### plot options ### """
     pltytop=_PYTOP
-    plotrms=True
+    plotrms=False
     plotstd=True
     plotbias=True
-    plotcount=True
+    plotcount=False
     plotcountwrms=False
     pltlegend=_PLEGEND
     pltplabel=_PANELLABE
     titlewrg=_RGINTITLE
-    mc=['k', 'r', 'b', 'g', 'm','c','y']
+    #mc=['k', 'r', 'b', 'g', 'm','c','y']
+    mc=['k','k','r', 'b','r', 'b']
+    #mc=['k','k','r','b']
+    #alphas=[1.0,1.0,0.3,0.3,1.0,1.0,1.0,1.0,1.0,1.0]
+    alphas=[1.0]
+    if len(alphas) == 1:
+        alphas=7*alphas
+    linestyles=['--','-','--','--','-','-']
+    if len(linestyles) == 1:
+        linestyles=7*linestyles
+    if len(mc) < len(exps) or len(alphas) < len(exps):
+        sys.exit('color or alpha list smaller than exps')
 
     norm_by_cntl=True
     sameassimobs=_SAMEOBS
@@ -623,7 +635,7 @@ def main():
                                      plotcount=plotcountwrms,pltytop=pltytop,
                                      colorlist=mc,plotanl=plotanl,subtitle=stitle,
                                      norm_by_cntl=norm_by_cntl,pltlegend=pltlegend,
-                                     pltplabel=pltplabel)
+                                     pltplabel=pltplabel,alphalist=alphas,linestyles=linestyles)
             if fig is not None:
                 figs.append(fig)
                 if 'gps' in obsvars and gpsonalt:
@@ -640,7 +652,7 @@ def main():
                                      plotcount=plotcountwrms,pltytop=pltytop,
                                      colorlist=mc,plotanl=plotanl,subtitle=stitle,
                                      norm_by_cntl=norm_by_cntl,pltlegend=pltlegend,
-                                     pltplabel=pltplabel)
+                                     pltplabel=pltplabel,alphalist=alphas,linestyles=linestyles)
             if fig is not None:
                 figs.append(fig)
                 if 'gps' in obsvars and gpsonalt:
@@ -654,11 +666,13 @@ def main():
 
         if plotbias:
             print ('plot OmF bias vertical profiles')
+            print ('pltlegend ', pltlegend)
             fig = plib.plot_vprofile(dfobs,obsvars,exps,region,pbot,pbotq,pbotg,hbot,
                                      lgdlbl=lgdlbl,stats='bias',gpsonalt=gpsonalt,RH=RH4q,
                                      pltytop=pltytop,colorlist=mc,plotanl=plotanl,
                                      norm_by_cntl=False,pltlegend=pltlegend,
-                                     pltplabel=pltplabel,subtitle=stitle)
+                                     pltplabel=pltplabel,alphalist=alphas,
+                                     linestyles=linestyles,subtitle=stitle)
             if fig is not None:
                 figs.append(fig)
                 if 'gps' in obsvars and gpsonalt:
@@ -678,7 +692,8 @@ def main():
                                      lgdlbl=lgdlbl,stats='counts',gpsonalt=gpsonalt,RH=RH4q,
                                      pltytop=pltytop,colorlist=mc,plotanl=plotanl,
                                      norm_by_cntl=False,pltlegend=pltlegend,
-                                     pltplabel=pltplabel,subtitle=stitle)
+                                     pltplabel=pltplabel,alphalist=alphas,
+                                     linestyles=linestyles,subtitle=stitle)
             if fig is not None:
                 figs.append(fig)
                 if 'gps' in obsvars and gpsonalt:

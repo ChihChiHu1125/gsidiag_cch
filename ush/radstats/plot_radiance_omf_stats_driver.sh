@@ -10,23 +10,26 @@ set -x
 #instrs="abi-ahi-seviri-avhrr"
 #instrs="iasi"
 #instrs="cris"
-#instrs="amsua-atms-mhs-iasi-abi-ssmis-cris-ahi-seviri"
-#instrs="amsua-atms-mhs-ssmis-abi-ahi"
+instrs="amsua-atms-mhs-iasi-abi-ssmis-cris-ahi-seviri"
+#instrs="amsua-atms-mhs-ssmis-abi-ahi-seviri-avhrr"
 #expids="gfs-shield_edmf1_mpens-D_1.5_QCold-D_2.0_QCold"
-#expids="edmf1_dedmfens-edmf1_dedmfens_Rcov"
 #expids="gfsexp-da_cntl-da_edmf1-da_cntl_dedmfens-da_edmf1_dedmfens"
 #expids="da_edmf1_dedmfens-da_edmf1_dedmfens_Rcov"
-expids="gfsexp-da_cntl2-da_edmf1-da_cntl_dedmfens-da_edmf1_dedmfens"
+#expcsvdir="da_edmf1_dedmfens_da_edmf1_dedmfens_Rcov"
+#expids="gfsexp-da_cntl2-da_edmf1-da_cntl_dedmfens-da_edmf1_dedmfens"
+expids="GFS_DA-DA_CNTL-DA_EDMF1-DA_CNTL_DEDMFENS-DA_EDMF1_DEDMFENS"
+expcsvdir="GFS_DA_DA_CNTL_DA_EDMF1_DA_CNTL_DEDMFENS_DA_EDMF1_DEDMFENS"
 SDATE=2022062000
-EDATE=2022073118
-#EDATE=2022082318
+#EDATE=2022073118
+EDATE=2022082400
 delta=6
-readcsv=False
+readcsv=True
 PLEGEND=True
 RGINTITLE=False
 
 if [[ "$readcsv" == False ]]; then
-  for instr in amsua atms mhs ssmis iasi abi cris ahi seviri avhrr; do
+  #for instr in amsua atms mhs ssmis iasi abi cris ahi seviri avhrr; do
+  for instr in ahi; do
      plotid=${instr}_${expids}_${SDATE}-${EDATE}-${delta}
 
      wrkdir=/scratch2/GFDL/gfdlscr/Mingjing.Tong/gsidiag/ush/radstats/work
@@ -106,6 +109,7 @@ else
   echo "s/_EXPS/$expids/"     >> changedate
   echo "s/_INSTR/$instrs/"    >> changedate
   echo "s/_READCSV/$readcsv/" >> changedate
+  echo "s/_RDEXPDIR/$expcsvdir/"  >> changedate
   echo "s/_PLEGEND/$PLEGEND/" >> changedate
   echo "s/_RGINTITLE/$RGINTITLE/" >> changedate
   sed -f changedate ../plot_radiance_omf_stats_temp.py > plot_radiance_omf_${plotid}.py
