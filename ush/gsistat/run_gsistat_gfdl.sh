@@ -26,7 +26,8 @@ fi
 pyutildir=${homedir}/global-workflow/shield-workflow/sorc/gsi_utils.fd/src/python_utilities/bin
 gsidiagdir=${homedir}/DIAGTOOLS/gsidiag
 fighome=${gsidiagdir}/ush/gsistat/figures
-evalname='replay_da_s2022_C768'
+# name of sub-dirctory used to save figures
+evalname='shield2022_cycled_C768'
 figsavedir=${fighome}/${evalname}
 
 if [[ ! -d $figsavedir ]]; then
@@ -36,10 +37,11 @@ fi
 cd ${pyutildir}
 #################################################################
 #Usage:
-#${pyutildir}/proc_gsistat_mtong.py -x cntlname expname -b SDATE -e EDATE -a ${homedir}/archive -diagdir ${gsidiagdir}/ush/gsistat -l cntl exp -cg -c -pltvar uv t q gps amv -cnvall -i amsua atms mhs ssmis iasi cris-fsr avhrr seviri abi ahi -lclr k r b g m c y -s -figdir ${figsavedir}
+#./proc_gsistat_mtong.py -x cntlname expname -b SDATE -e EDATE -a ${homedir}/archive -diagdir ${gsidiagdir}/ush/gsistat -l cntl exp -cg -c -pltvar uv t q gps amv -cnvall -i amsua atms mhs ssmis iasi cris-fsr avhrr seviri abi ahi -lclr k r b g m c y -s -figdir ${figsavedir}
 #
 # cntlname/expname are the original experiment names in archive directory
 # cntl/exp are what you would like to use for the legend
 # -lclr k r b g m c y is optional
+# -cg plot cost function, only for cycled mode
 #################################################################
 
