@@ -6,19 +6,40 @@
 
 set -x
 
-#pyutildir=/scratch2/GFDL/gfdlscr/Mingjing.Tong/global_workflow/shield_devnew/sorc/gsi_utils.fd/src/python_utilities/bin
-pyutildir=/scratch2/GFDL/gfdlscr/Mingjing.Tong/global_workflow/shield_intermediate/sorc/gsi_utils.fd/src/python_utilities/bin
-figsavedir=/scratch2/GFDL/gfdlscr/${USER}/gsidiag/ush/gsistat/figures
+if [[ -d /scratch4 ]]; then
+  MACHINE_ID=ursa
+  homedir=/scratch4/GFDL/gfdlscr/${USER}
+elif [[ -d /archive ]]; then
+  MACHINE_ID=analysis
+  homedir=/work/${USER}
+elif [[ -d /gpfs/f5 ]]; then
+  MACHINE_ID=gaeac5
+  homedir=/gpfs/f5/gfdl_w/scratch/${USER}
+elif [[ -d /gpfs/f6 ]]; then
+  MACHINE_ID=gaeac6
+  homedir=/gpfs/f6/bil-coastal-gfdl/scratch/${USER}
+else
+  echo WARNING: UNKNOWN PLATFORM 1>&2
+  exit
+fi
+
+pyutildir=${homedir}/global-workflow/shield-workflow/sorc/gsi_utils.fd/src/python_utilities/bin
+gsidiagdir=${homedir}/DIAGTOOLS/gsidiag
+fighome=${gsidiagdir}/ush/gsistat/figures
+evalname='replay_da_s2022_C768'
+figsavedir=${fighome}/${evalname}
 
 if [[ ! -d $figsavedir ]]; then
    mkdir -p $figsavedir
 fi
 
-cd $pyutildir
+cd ${pyutildir}
 #################################################################
 #Usage:
-#./proc_gsistat_mtong.py -x cntlname expname -b 2022062400 -e 2022082400 -a '/scratch2/GFDL/gfdlscr/${USER}/archive' -l cntl exp -cg -c -i amsua atms mhs ssmis iasi cris-fsr avhrr seviri -u -s
+#${pyutildir}/proc_gsistat_mtong.py -x cntlname expname -b SDATE -e EDATE -a ${homedir}/archive -diagdir ${gsidiagdir}/ush/gsistat -l cntl exp -cg -c -pltvar uv t q gps amv -cnvall -i amsua atms mhs ssmis iasi cris-fsr avhrr seviri abi ahi -lclr k r b g m c y -s -figdir ${figsavedir}
+#
+# cntlname/expname are the original experiment names in archive directory
+# cntl/exp are what you would like to use for the legend
+# -lclr k r b g m c y is optional
 #################################################################
-
-#./proc_gsistat_mtong.py -x s2022_C192_v2p5_edmf1ens0 s2022_C192_v2p5_edmf1ens0_Rcov s2022_C192_edmf0ens1_RcovdcrisR2p0_QCold s2022_C192_edmf0ens1_RcovhlcrisR2p0_QCold -b 2022062000 -e 2022073018 -a '/scratch2/GFDL/gfdlscr/Mingjing.Tong/archive' -l cntl Rcov d2p0oQC hl2p0oQC -c -pltvar uv t q gps amv -cnvall -cg -i amsua atms mhs ssmis iasi cris-fsr avhrr seviri abi ahi -lclr k r b g m c y -u -s -figdir $figsavedir
 
