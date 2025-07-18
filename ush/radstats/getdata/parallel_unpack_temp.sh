@@ -10,27 +10,36 @@ delcyc=_DELCYC
 instr=_INSTR
 #location of radstat file
 exp=_EXPID
-diagdir=/scratch2/GFDL/gfdlscr/Mingjing.Tong/scrub/RadDiag/${exp}
-#working directory
-wrkdir=/scratch2/NCEPDEV/stmp1/Mingjing.Tong/unpack/radstats_${instr}/${exp}
-#location the covariance matrix is saved to
-savdir=/scratch2/GFDL/gfdlscr/Mingjing.Tong/scrub/radstats/${instr}/${exp}
-#number of processors to use to unpack radstat files-most efficient if # of radstats/$num_proc has a small remainder
-num_proc=40
-#wall time to unpack radstat files format hh:mm:ss for hera, hh:mm for wcoss
-unpack_walltime=02:30:00
-#requested memory in MB to unpack radstats, on WCOSS/Cray.  Increases with decreasing $num_proc
-#should be at least 15
-Umem=50
-#job account name (needed on hera only)
-account=hurricane
-#machine-hera or wcoss, all lower case
-machine=hera
-#netcdf or binary diag files-0 for binary, 1 for netcdf
-netcdf=1
-ndate=/home/Mingjing.Tong/bin/ndate
+#machine-ursa or gaeac6 all lower case
+machine=_MACHINE
+#job account name
+account=_ACCOUNT
+
+if [[ $machine == "ursa" ]]; then
+  sharedir=/scratch4/GFDL/gfdlscr/proj-shared
+  stmp=/scratch3/NCEPDEV/stmp/${USER}
+elif [[ -d /gpfs/f6 ]]; then
+  sharedir=/gpfs/f6/bil-coastal-gfdl/proj-shared/${USER}
+  stmp=/gpfs/f6/bil-coastal-gfdl/scratch/${USER}/scrub/stmp
+else
+  echo WARNING: UNKNOWN PLATFORM 1>&2
+  exit
+fi
 
 set -x
+
+diagdir=`pwd`
+#working directory
+wrkdir=${diagdir}/work/unpack/radstats_${instr}/${exp}
+#location of the tarball
+datadir=${sharedir}/RadDiag/${exp}
+#location the unpacked stats is saved to
+savdir=${sharedir}/radstats/${exp}/${instr}
+#number of processors to use to unpack radstat files-most efficient if # of radstats/$num_proc has a small remainder
+num_proc=40
+#wall time to unpack radstat files format hh:mm:ss
+unpack_walltime=00:30:00
+ndate=~/bin/ndate
 
 cdate=$bdate
 [ ! -d ${wrkdir} ] && mkdir -p ${wrkdir}
@@ -39,8 +48,8 @@ rm -rf ${wrkdir}/*
 nt=0
 one=1
 while [[ $cdate -le $edate ]] ; do
-   if [[ ! -f $diagdir/radstat.gdas.$cdate ]] ; then
-     echo missing $diagdir/radstat.gdas.$cdate
+   if [[ ! -f $datadir/radstat.gdas.$cdate ]] ; then
+     echo missing $datadir/radstat.gdas.$cdate
      exit 1
    fi
    cdate=`$ndate +$delcyc $cdate`
@@ -66,7 +75,7 @@ while [[ $nt -le $num_jobs ]] ; do
       jobsn=$last_proc_jobs
    fi
    while [[ $nd -lt $jobsn ]] ; do
-      while [[ ! -f $diagdir/radstat.gdas.$cdate ]] ; do
+      while [[ ! -f $datadir/radstat.gdas.$cdate ]] ; do
          cdate=`$ndate +$delcyc $cdate`
          if [ $cdate -gt $edate ] ; then
             break
@@ -91,9 +100,8 @@ start_nt=$numin
 ndate=$ndate
 wrkdir=$wrkdir
 savdir=$savdir
-diagdir=$diagdir
+diagdir=$datadir
 instr=$instr
-netcdf=$netcdf
 EOF
    chmod +rwx params.sh
    cat unpack_rads.sh >> params.sh
@@ -115,13 +123,13 @@ chmod +rwx jobchoice.sh
 unpack_out=unpackout-${instr}-${exp}-${bdate}-${edate}.log
 unpack_err=unpackerr-${instr}-${exp}-${bdate}-${edate}.log
 
-if [ $machine = hera ] ; then
+if [[ $machine == "ursa" ]]; then
 cat << EOF > jobarray.sh
 #!/bin/sh
-#SBATCH -A $account
-#SBATCH -o /scratch2/GFDL/gfdlscr/Mingjing.Tong/gsidiag/ush/radstats/getdata/log/${unpack_out}
-#SBATCH -e /scratch2/GFDL/gfdlscr/Mingjing.Tong/gsidiag/ush/radstats/getdata/log/${unpack_err}
+#SBATCH --account=$account
 #SBATCH -q batch
+#SBATCH -o ${diagdir}/log/${unpack_out}
+#SBATCH -e ${diagdir}/log/${unpack_err}
 #SBATCH --time=${unpack_walltime}
 #SBATCH --ntasks=1
 #SBATCH -J unpack
@@ -130,25 +138,25 @@ cd $wrkdir
 ./jobchoice.sh \${SLURM_ARRAY_TASK_ID}
 EOF
 jobid=$(sbatch jobarray.sh)
-elif [ $machine = wcoss ] ; then
+elif [[ $machine == "gaeac6" ]]; then
 cat << EOF > jobarray.sh
 #!/bin/sh
-#BSUB -o unpack_out
-#BSUB -e unpack_err
-#BSUB -q dev
-#BSUB -M ${Umem}
-#BSUB -n 1
-#BSUB -W ${unpack_walltime}
-#BSUB -R span[ptile=1]
-#BSUB -P ${project_code}
-#BSUB -J unpack[1-${num_jobs}]
+#SBATCH --account=$account
+#SBATCH --qos=normal
+#SBATCH --partition=batch
+#SBATCH --clusters=c6
+#SBATCH -o ${diagdir}/log/${unpack_out}
+#SBATCH -e ${diagdir}/log/${unpack_err}
+#SBATCH --time=${unpack_walltime}
+#SBATCH --ntasks=1
+#SBATCH -J unpack
+#SBATCH --array 1-${num_jobs}
 cd $wrkdir
-echo ${LSB_JOBINDEX}
-./jobchoice.sh \${LSB_JOBINDEX}
+./jobchoice.sh \${SLURM_ARRAY_TASK_ID}
 EOF
-bsub < jobarray.sh
+jobid=$(sbatch jobarray.sh)
 else
-   echo cannot submit job, not on hera or wcoss
+   echo cannot submit job, not on ursa, gaea or wcoss
    exit 1
 fi
 exit 0

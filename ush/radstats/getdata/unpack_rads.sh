@@ -14,11 +14,7 @@ while [[ $cdate -le $edate ]] ; do
         break
      fi
    done
-  if [ $netcdf -gt 0 ] ; then
-    fil=${cdate}.nc4
-  else
-    fil=${cdate}
-  fi
+   fil=${cdate}.nc4
    nt=$((nt + one))
    if [ $nt -lt 10 ] ; then
       fon=000$nt
