@@ -2,33 +2,68 @@
 
 set -x
 
-homedir=/scratch2/GFDL/gfdlscr/Mingjing.Tong/gsidiag/ush/cnvstats/getdata
-runsh=$homedir/run
-if [ -d $runsh ]; then
- rm -rf $runsh
+if [[ -d /scratch4 ]]; then
+  MACHINE_ID=ursa
+  homedir=/scratch4/GFDL/gfdlscr/${USER}
+  sharedir=/scratch4/GFDL/gfdlscr/proj-shared
+  stmp=/scratch3/NCEPDEV/stmp/${USER}
+  account=gfdlhires
+elif [[ -d /gpfs/f6 ]]; then
+  MACHINE_ID=gaeac6
+  homedir=/gpfs/f6/bil-coastal-gfdl/scratch/${USER}
+  sharedir=/gpfs/f6/bil-coastal-gfdl/proj-shared/${USER}
+  stmp=/gpfs/f6/bil-coastal-gfdl/scratch/${USER}/scrub/stmp
+  account=bil-coastal-gfdl
+else
+  echo WARNING: UNKNOWN PLATFORM 1>&2
+  exit
 fi
-mkdir -p $runsh
 
-cd $homedir
-sdate=2022062000
-edate=2022073118
+diagdir=${homedir}/gsidiag/ush/cnvstats/getdata
+datadir=${homedir}/scrub/CovDiag
+savedir=${homedir}/scrub/cnvstats
+workdir=${diagdir}/work
+
+ndate=/gpfs/f6/bil-coastal-gfdl/scratch/Chih-Chi.Hu/bin/ndate
+
+sdate=2024070106
+edate=2024071300
 delcyc=6
-instrs="uv t q gps"
-gesanl=ges
+#instrs="uv t q gps"
+instrs="uv"
+gesanl=anl
+exps="CTRL_hydro"
+unpack_parallel="YES"
 
-for exp in s2022_C192_edmf0; do
+[ ! -d ${workdir} ] && mkdir -p ${workdir}
+
+
+for exp in $exps; do
    for instr in $instrs; do
-      rm -f unpack_instr.sh
-      echo "s/_SDATE/$sdate/"         > changedate
-      echo "s/_EDATE/$edate/"        >> changedate
-      echo "s/_EXPID/$exp/"          >> changedate
-      echo "s/_DELCYC/$delcyc/"      >> changedate
-      echo "s/_INSTR/$instr/"        >> changedate
-      echo "s/_GESANL/$gesanl/"      >> changedate
-      sed -f changedate parallel_unpack_temp.sh > $runsh/unpack_instr.sh
-      chmod 755 $runsh/unpack_instr.sh
-      $runsh/unpack_instr.sh
-      rm -f changedate
+      if [[ $unpack_parallel == "YES" ]]; then
+         rm -f unpack_instr.sh
+         echo "s/_SDATE/$sdate/"         > changedate
+         echo "s/_EDATE/$edate/"        >> changedate
+         echo "s/_EXPID/$exp/"          >> changedate
+         echo "s/_DELCYC/$delcyc/"      >> changedate
+         echo "s/_INSTR/$instr/"        >> changedate
+         echo "s/_MACHINE/$MACHINE_ID/" >> changedate
+         echo "s/_ACCOUNT/$account/"    >> changedate
+         echo "s/_GESANL/$gesanl/"      >> changedate
+         sed -f changedate parallel_unpack_gaeac6_temp.sh > $workdir/unpack_instr.sh
+         chmod 755 $workdir/unpack_instr.sh
+         $workdir/unpack_instr.sh
+         rm -f changedate
+      else
+         [ ! -d ${savedir}/${exp}/${instr} ] && mkdir -p ${savedir}/${exp}/${instr}
+         cd ${savedir}/${exp}/${instr}
+         cdate=$sdate
+         while [[ $cdate -le $edate ]]; do
+            tar -xvf ${datadir}/${exp}/cnvstat.gdas.${cdate} --wildcards --no-anchored "diag*${instr}*${gesanl}*${cdate}.nc4.gz"
+            gzip -d diag*${instr}*${gesanl}*${cdate}.nc4.gz
+            cdate=`$ndate +$delcyc $cdate`
+         done
+      fi
    done
 done
 

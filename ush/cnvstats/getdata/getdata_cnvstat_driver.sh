@@ -2,10 +2,10 @@
 
 set -x
 
-homedir=/scratch2/GFDL/gfdlscr/Mingjing.Tong/gsidiag/ush/cnvstats/getdata
-datahome=/scratch2/GFDL/gfdlscr/Mingjing.Tong/scrub/CovDiag
-sdate=2022070100
-edate=2022073018
+homedir=/gpfs/f6/bil-coastal-gfdl/scratch/Chih-Chi.Hu/gsidiag/ush/cnvstats/getdata
+datahome=/gpfs/f6/bil-coastal-gfdl/scratch/Chih-Chi.Hu/scrub/CovDiag
+sdate=2024070100
+edate=2024071300
 delcyc=6
 interval=120
 
@@ -13,10 +13,13 @@ datadir=$datahome/$exp
 if [ ! -d $datadir ]; then 
   mkdir -p $datadir
 fi
-basescript=$homedir/getcnvstat_temp.sh
-ndate=/home/Mingjing.Tong/bin/ndate
+#basescript=$homedir/getcnvstat_temp.sh
+basescript=$homedir/getcnvstat_gaeac6_temp.sh
+ndate=/gpfs/f6/bil-coastal-gfdl/scratch/Chih-Chi.Hu/bin/ndate
 
-for exp in s2022_C192_edmf0 s2022_C192_edmf1; do
+exps="CTRL_hydro"
+
+for exp in $exps; do
   cdate=$sdate
   delta=$((interval - 6))
   gdate=`$ndate +$delta $cdate`

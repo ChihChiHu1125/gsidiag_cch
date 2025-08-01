@@ -12,26 +12,27 @@ instr=_INSTR
 exp=_EXPID
 #guess or analysis
 gesanl=_GESANL
-#diagdir=/scratch2/NCEPDEV/stmp1/Mingjing.Tong/CovDiag/${exp}
-diagdir=/scratch2/GFDL/gfdlscr/Mingjing.Tong/scrub/CovDiag/${exp}
+diagdir=/gpfs/f6/bil-coastal-gfdl/scratch/Chih-Chi.Hu/scrub/CovDiag/${exp}
 #working directory
-wrkdir=/scratch2/NCEPDEV/stmp1/Mingjing.Tong/unpack/cnvstats_${instr}/${exp}
+#wrkdir=/scratch2/NCEPDEV/stmp1/Mingjing.Tong/unpack/cnvstats_${instr}/${exp}
+wrkdir=/gpfs/f6/bil-coastal-gfdl/scratch/Chih-Chi.Hu/scrub/CovDiag/${exp}/unpack/cnvstats_${instr}
+
 #location the covariance matrix is saved to
-savdir=/scratch2/GFDL/gfdlscr/Mingjing.Tong/scrub/cnvstats/${instr}/${exp}
+savdir=/gpfs/f6/bil-coastal-gfdl/scratch/Chih-Chi.Hu/scrub/cnvstats/${instr}/${exp}
 #number of processors to use to unpack cnvstat files-most efficient if # of cnvstats/$num_proc has a small remainder
-num_proc=40
+num_proc=20
 #wall time to unpack cnvstat files format hh:mm:ss for hera, hh:mm for wcoss
 unpack_walltime=02:30:00
 #requested memory in MB to unpack cnvstats, on WCOSS/Cray.  Increases with decreasing $num_proc
 #should be at least 15
 Umem=50
 #job account name (needed on hera only)
-account=gfdlhires
+account=bil-coastal-gfdl
 #machine-hera or wcoss, all lower case
-machine=hera
+machine=gaea
 #netcdf or binary diag files-0 for binary, 1 for netcdf
 netcdf=1
-ndate=/home/Mingjing.Tong/bin/ndate
+ndate=/gpfs/f6/bil-coastal-gfdl/scratch/Chih-Chi.Hu/bin/ndate
 
 set -x
 
@@ -151,6 +152,9 @@ echo ${LSB_JOBINDEX}
 ./jobchoice.sh \${LSB_JOBINDEX}
 EOF
 bsub < jobarray.sh
+
+
+
 else
    echo cannot submit job, not on hera or wcoss
    exit 1
