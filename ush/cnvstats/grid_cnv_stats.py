@@ -1,4 +1,4 @@
-#!/usr/bin/env python
+#!/gpfs/f6/bil-coastal-gfdl/scratch/Chih-Chi.Hu/miniconda3/bin/python
 
 import numpy as np
 import os, sys
@@ -12,6 +12,9 @@ import plot_cnvstats as plib
 sys.path.append('../../lib')
 import read_ncdiag as rlib
 import general_lib as glib
+
+import pickle
+
 
 def define_mesh(meshsize):
     lon = np.arange(0.0+meshsize*0.5, 360.0+meshsize*0.5, meshsize)
@@ -65,6 +68,8 @@ def getmeshstats(rlat,rlon,var,stats='sum',meshsin=None,errinv=None):
 
 def main():
 
+    """ This is used for calculating long-term mean of meshplot for conventional obs """
+
     global mx, my, glon, glat, meshsize
 
     """ ##################### """
@@ -96,14 +101,22 @@ def main():
         Analysis_Use_Flag: analysis usage (1=use, -1=not used) """
 
     """ define pressure level to plot vertical profile """
-    ptop=np.array([1000.,900.,800.,600.,400.,300.,250.,200.,150.,100.,50.,30.,20.,10.,5.,0.])
-    pbot=np.array([1200.,1000.,900.,800.,600.,400.,300.,250.,200.,150.,100.,50.,30.,20.,10.,5.])
+    #ptop=np.array([1000.,900.,800.,600.,400.,300.,250.,200.,150.,100.,50.,30.,20.,10.,5.,0.])
+    #pbot=np.array([1200.,1000.,900.,800.,600.,400.,300.,250.,200.,150.,100.,50.,30.,20.,10.,5.])
+
+    ptop=np.array([0., 850., 1000.,900.,800.,600.,400.,300.,250.,200.,150.,100.,50.,30.,20.,10.,5.,0.])
+    pbot=np.array([1200., 1200., 1200.,1000.,900.,800.,600.,400.,300.,250.,200.,150.,100.,50.,30.,20.,10.,5.])
+
 
     ptopgps=np.array([1000.,900.,800.,600.,400.,300.,250.,200.,150.,100.,50.,30.,20.,10.,7.,5.,3.,2.,1.,0.])
     pbotgps=np.array([1200.,1000.,900.,800.,600.,400.,300.,250.,200.,150.,100.,50.,30.,20.,10.,7.,5.,3.,2.,1.])
 
-    ptopq=np.array([1000.,950.,900.,850.,800.,700.,600.,500.,400.,300.,200.,100.])
-    pbotq=np.array([1200.,1000.,950.,900.,850.,800.,700.,600.,500.,400.,300.,200.])
+    #ptopq=np.array([1000.,950.,900.,850.,800.,700.,600.,500.,400.,300.,200.,100.])
+    #pbotq=np.array([1200.,1000.,950.,900.,850.,800.,700.,600.,500.,400.,300.,200.])
+
+    ptopq=np.array([0.,    850.,  1000.,  950.,900.,850.,800.,700.,600.,500.,400.,300.,200.,100.])
+    pbotq=np.array([1200., 1200., 1200., 1000.,950.,900.,850.,800.,700.,600.,500.,400.,300.,200.])
+
 
     hbot=np.arange(0.5,50.5,1.0)
     htop=hbot+1.0
@@ -116,35 +129,86 @@ def main():
     """ ############################### """
 
     """ ### directory setup ### """
-    datahome = '/scratch2/GFDL/gfdlscr/Mingjing.Tong/scrub/cnvstats'
-    csvhome='/scratch2/GFDL/gfdlscr/Mingjing.Tong/gsidiag/ush/cnvstats/data'
+    rootdir  = '/gpfs/f6/bil-coastal-gfdl/scratch/Chih-Chi.Hu/'
+    datahome = f'{rootdir}/scrub/cnvstats'
+    csvhome  = f'{rootdir}/gsidiag/ush/cnvstats/data'
     os.makedirs(csvhome, exist_ok=True)
-    fighome = '/scratch2/GFDL/gfdlscr/Mingjing.Tong/gsidiag/ush/cnvstats/figures/OmFstats'
+    fighome  = f'{rootdir}/gsidiag/ush/cnvstats/figures/OmFstats'
     os.makedirs(fighome, exist_ok=True)
 
     """ ### experiment setup ### """
-    expids={'gfs': 'v16p2_C192c',
-            'shield_replay4d': 's2022_C192_expv16rp4d',
-            'shield_cntl': 's2022_C192_v2',
-            'shield_edmf1': 's2022_C192_v2p5_emdfdf',
-            'shield_cntl_mpens': 's2022_C192_v2p5_edmfens',
-            'shield_edmf1_mpens': 's2022_C192_v2p5_edmf1ens0',
-            'shield_gpstop': 's2022_C192_edmf0ens1_gpsmtop'}
-    #exps=['shield_edmfdf','Rcov_iasisea1p5','Rcov_iasiland1p5','Rcov_cris1p5','Rcov3']
-    #exps=['gfs','shield_replay4d','shield_cntl','shield_edmf1']
-    exps=['gfs','shield_edmf1']
-    #exps=['gfs','shield_replay4d','shield_cntl','shield_edmf1','shield_cntl_mpens','shield_edmf1_mpens']
-    #exps=['gfs','shield_edmf1_mpens', 'shield_gpstop']
-    #exps=['gfs','shield_replay4d','shield_cntl']
-    sdate=datetime.datetime(2022,7,1,0)
-    edate=datetime.datetime(2022,7,31,0)
+    expids={'GFS_DA': 'v16p2_C192d', 'DA_CNTL': 's2022_C192_v2',
+            'old_ctrl': 's2022_C192_v2p5_edmf1ens0',
+            'full_ctrl':       'full_ctrl',
+            'full_CTRL':       'full_CTRL',
+            'full_ctrl_noinf': 'full_ctrl_noinf',
+            'full_CTRL_noinf': 'full_CTRL_noinf',
+            'full_only_clr':   'full_only_clr_clr',
+            'full_clr_cld':    'full_clr_clr_and_cld_cld_0.05',
+            'full_sym':        'full_clr_clr_and_cld_cld_0.05_varbcpred_sym_cld_nobc',
+            'full_model':      'full_clr_clr_and_cld_cld_0.05_varbcpred_model_cld_nobc',
+            'full_obs':        'full_clr_clr_and_cld_cld_0.05_varbcpred_obs_cld',
+            'full_sym_clwnbc':   'full_clr_clr_and_cld_cld_0.05_varbcpred_sym_cld_clwnbc',
+            'full_sym_tri_clwnbc': 'full_clr_clr_and_cld_cld_0.05_varbcpred_sym_cld_tri_clwnbc',
+            'full_obs_clwnbc':   'full_clr_clr_and_cld_cld_0.05_varbcpred_obs_cld_clwnbc',
+            'full_model_clwnbc': 'full_clr_clr_and_cld_cld_0.05_varbcpred_model_cld_clwnbc',
+            'CTRL': 'new_ctrl_amsua_atms',
+            'CTRL_no_situ': 'new_ctrl_amsua_atms_no_situ_only_scatter_wind',
+            'ctrl': 'ctrl',
+            'ctrl_noinf': 'ctrl_noinf',
+            'init_bc_var': 'init_bc_var_short_test',
+            'ctrl_amsua_ch5': 'ctrl_amsua_ch5',
+            'only_clr_clr'      : 'only_clr_clr',
+            'only_clr_clr_noinf': 'only_clr_clr_noinf',
+            'only_clr_clr_ng'   : 'only_clr_clr_ng',
+            'clr_and_cld_0.05'      : 'clr_clr_and_cld_cld_0.05',
+            'clr_and_cld_0.05_ng'   : 'clr_clr_and_cld_cld_0.05_ng',
+            'clr_and_cld_0.05_noinf': 'clr_clr_and_cld_cld_0.05_noinf',
+            'clr_and_cld_0.05_sym'        : 'clr_clr_and_cld_cld_0.05_varbcpred_sym_cld',
+            'clr_and_cld_0.05_sym_nobc'   : 'clr_clr_and_cld_cld_0.05_varbcpred_sym_cld_nobc',
+            'clr_and_cld_0.05_sym_noinf'  : 'clr_clr_and_cld_cld_0.05_varbcpred_sym_cld_noinf',
+            'clr_and_cld_0.05_model'      : 'clr_clr_and_cld_cld_0.05_varbcpred_model_cld',
+            'clr_and_cld_0.05_model_nobc' : 'clr_clr_and_cld_cld_0.05_varbcpred_model_cld_nobc',
+            'clr_and_cld_0.05_model_noinf': 'clr_clr_and_cld_cld_0.05_varbcpred_model_cld_noinf',
+            'clr_and_cld_0.05_obs'        : 'clr_clr_and_cld_cld_0.05_varbcpred_obs_cld',
+            'clr_and_cld_0.05_obs_noinf'  : 'clr_clr_and_cld_cld_0.05_varbcpred_obs_cld_noinf',
+           }
+
+
+
+    #exps=['old_ctrl','CTRL','CTRL_no_situ','ng_v0','ng_all_infla']
+    #exps=['ctrl_amsua_ch5', 'only_clr_clr', 'clr_and_cld_0.05','clr_and_cld_0.05_sym', \
+    #      'clr_and_cld_0.05_obs', 'clr_and_cld_0.05_model']
+
+    #exps=['full_CTRL','full_CTRL_noinf', 'full_ctrl','full_only_clr', 'full_clr_cld']
+    exps=['full_CTRL']
+    #exps=['full_CTRL_noinf']
+    #exps=['full_only_clr','full_clr_cld']
+    #exps=['full_sym_tri_clwnbc']
+
+    sdate=datetime.datetime(2022,6,15,0)
+    edate=datetime.datetime(2022,8,10,0)
     delta = datetime.timedelta(hours=6)
     gesanl='ges'
 
+    """ ### saved file directories ###"""
+    #save_pkl_dir = '/scratch2/GFDL/gfdlscr/Chih-Chi.Hu/gsidiag/ush/cnvstats/data/mesh_pkl/'
+
     """ ### observation type ### """
-    obsvars=['gps']
-    #obstypes=[181,187]
-    obstypes=[]
+    #obsvars=['gps']
+    obsvars=['q']
+    #obsvars=['t','q','gps']
+    #obsvars=['t','q']
+
+    """ all conventional without AMV """
+    obsplttyp={'uv': [220,221,223,229,230,231,232,233,234,235,236,280,282,289,290], 't': 'all', 'q': 'all'}
+    #obsplttyp={'uv': [220,221,223,229,230,231,232,233,234,235,236,280,282,289,290], 't': 'all', 'q': '<=180'}
+
+    #obsplttyp={'uv': [220,221,223,229,230,231,232,233,234,235,236,280,282,289,290], 't': 'all',  \
+    #            'q': [120,131,132,133,134,181,182,183,187]}
+
+
+
     obstypeb=-99
     obstypeu=-99
 
@@ -161,7 +225,7 @@ def main():
     save_figure=True
 
     """ plot quantity: omf, qcmark, dz, lapser ...... """
-    pltvar='qcmark'
+    pltvar='omf'
     var_unit=' '
     print (f'quantity to plot {pltvar} {var_unit}')
 
@@ -201,7 +265,7 @@ def main():
 
     """ 3. map of observation quantities 
            (not for large number of cycles, otherwise use meshplot instead) """  
-    obsmap=True
+    obsmap=False
     if obsmap:
         """ group by station/lat&lon and compute mean, multiple observation on same station/lat&lon """
         gby_mean=False
@@ -237,14 +301,15 @@ def main():
     """ 4. plot statistics on meshed grid """
     """ could be 'mean', 'count', 'station_count', 
         'max', 'absmax', 'min', 'abamin' """
-    meshplot=False
+    meshplot=True
     if meshplot:
         meshstats='mean'
         meshsize=2.0
         normby = None
         plotdiff=False
         """ for surface or single level variable pltlevs=None"""
-        pltlevs=None
+        #pltlevs=None
+        pltlevs=True
         pplevs=[850.0]
         paltlevs=[40.0]
         zoomin=False
@@ -301,6 +366,8 @@ def main():
     pltvars=[pltvar]
     if pltvar != 'omf':
         pltvars.append('omf')
+    if 'obstype' not in pltvars:
+        pltvars.append('obstype')
     if 'qcmark' not in pltvars:
         pltvars.append('qcmark')
     if 'ause' not in pltvars:
@@ -362,7 +429,7 @@ def main():
             unit='hPa'
         elif obs == 'gps':
             unit='Radians'
-        levm=(ptop+pbot)*0.5
+        levm=(levb+levt)*0.5
         levm[0]=1013.25
 
         if obs == 'gps' and gpsonalt:
@@ -373,7 +440,16 @@ def main():
         """ 2. experiment loop """
         meshs_exps = {}; counts_exps = {}; diagall = {}
         for e, eid in enumerate(exps):
-            datadir='%s/%s/%s'%(datahome,obs,expids[eid])
+
+            output_dir = f'{rootdir}/gsidiag/ush/cnvstats/data/mesh_pkl/{eid}'
+
+            if not os.path.exists(output_dir):
+                os.makedirs(output_dir)
+                print(f"Directory '{output_dir}' created.")
+
+            #datadir='%s/%s/%s'%(datahome,obs,expids[eid])
+            datadir='%s/%s/%s'%(datahome,expids[eid],obs)
+
             """ 3. date/time loop """
             if meshplot:
                 nobs={}; meshs={}
@@ -427,6 +503,7 @@ def main():
                 print ('subset QC types')
                 print (qctypes[e])
                 tmp = pd.DataFrame(vars)
+
                 if qctypes[e] == 'assim':
                     tmpdf=tmp.loc[ (tmp['ause'] == 1) ] 
                 elif obs != 'gps' and qctypes[e] == 'preqc':
@@ -489,7 +566,7 @@ def main():
                     if 'omfnbc' in tmp.columns:
                         tmp['omfnbc'] = tmp['omfnbc'] * 100.0 / tmp['obs']
 
-                print (tmp)
+                #print (tmp)
 
                 """ group by station """
                 if meshplot and meshstats == 'station_count':
@@ -567,7 +644,7 @@ def main():
                                     meshs[i] = meshs_cyc
                                 nobs[i] = nobs[i] + obscount
                             else:
-                                if obs == gps and gpsonalt:
+                                if obs == 'gps' and gpsonalt:
                                     print ('no data between %s and %s km'%(levb[i], levt[i]))
                                 else:
                                     print ('no data between %s and %s hPa'%(levb[i], levt[i]))
@@ -591,121 +668,21 @@ def main():
                     meshs_exps[eid] = meshs
                     counts_exps[eid] = nobs
 
-        print ('starts to plot')
+            """ save input to pkl file """ 
+            save_info = {}
+            save_info['mesh']   = meshs_exps[eid]
+            save_info['counts'] = counts_exps[eid]
+            save_info['levs']   = levm
+            save_info['lat']    = glat
+            save_info['lon']    = glon
 
-        """ plot PDF or histogram """
-        if histogram:
-            print (f'plot histogram of {pltvar}')
-            print (f'histogram normalized by {normby}')
-            print (f'histogram orientation: {orientation} overlap: {overlap}')
-            fig = plib.plot_histogram(diagall,exps,unit,varid=pltvar,orientation=orientation,
-                                      normby=normby,ylog=ylog,yblim=yblim,overlap=overlap,
-                                      qctypes=hisqctypes,printstats=printstats)
-            figs.append(fig)
-            if normby is not None:
-                fignames.append(f'{obs}_{pltvar}_pdf')
-            else:
-                fignames.append(f'{obs}_{pltvar}_hist')
+            sdate_str=sdate.strftime("%Y%m%d%H")
+            edate_str=edate.strftime("%Y%m%d%H")
 
-        if omf_relplot:
-            print (f'plot {pltvar} vs. OmF')
-            fig = plib.plot_omf_relplot(diagall,exps,pltvar,var_unit,unit,kind=kind,
-                                        regression=regression)
-            figs.append(fig)
-            if regression:
-                fignames.append(f'{obs}_{pltvar}_omf_rel_regression')
-            else:
-                fignames.append(f'{obs}_{pltvar}_omf_rel_{kind}')
+            with open(f'{output_dir}/{obs}_{eid}_{sdate_str}_{edate_str}.pkl', 'wb') as f:
+            #with open(f'{output_dir}/{obs}_{eid}_{sdate_str}_{edate_str}_only_land.pkl', 'wb') as f:
+                pickle.dump(save_info, f)
 
-        if obsmap:
-            print (f'plot map of {pltvar}')
-            if pltvar == 'dz':
-                unit='m'
-            elif pltvar == 'lapser':
-                unit=f'{unit}/m'
-            if obs == 'gps' and gpsonalt:
-                pltlevs=paltlevs
-                lunit='km'
-            else:
-                pltlevs=pplevs
-                lunit='hPa'
-            if pltlevs is None:
-                print ('either surface data or single level data')
-                fig = plib.plot_obsmap(diagall,exps,pltvar,unit,ctime=ctime,cmap=cmap,
-                                       gby_mean=gby_mean,plotcount=plotcount,
-                                       lat1=lat1,lat2=lat2,lati=lati,
-                                       lon1=lon1,lon2=lon2,loni=loni)
-                figs.append(fig)
-                if pltvar != 'qcmark':
-                    fignames.append(f'{obs}_{pltvar}_obsmap_{qctypes[0]}')
-                else:
-                    fignames.append(f'{obs}_{pltvar}_obsmap')
-            else:
-                for plev in pltlevs:
-                    onalt=(obs == 'gps' and gpsonalt)
-                    fig = plib.plot_obsmap(diagall,exps,pltvar,unit,plev=plev,levb=levb,levt=levt,
-                                           onalt=onalt,ctime=ctime,cmap=cmap,gby_mean=gby_mean,
-                                           plotcount=plotcount,
-                                           lat1=lat1,lat2=lat2,lati=lati,
-                                           lon1=lon1,lon2=lon2,loni=loni)
-                    figs.append(fig)
-                    if pltvar != 'qcmark':
-                        fignames.append(f'{obs}_{pltvar}_obsmap_{plev}{lunit}_{qctypes[0]}')
-                    else:
-                        fignames.append(f'{obs}_{pltvar}_obsmap_{plev}{lunit}')
-
-        if meshplot:
-            print (f'plot {pltvar} {meshstats} on {mx}x{my} {meshsize} degree grid')
-            if pltplevs is None:
-                if normby is None:
-                    title=f'{obs} {pltvar} {meshstats}'
-                else:
-                    title=f'normalized {obs} {pltvar} {meshstats}'
-                print (title)
-                fig = plib.plot_meshplot(glat,glon,meshs_exps,counts_exps,exps,pltvar,unit,meshstats,
-                                         plotdiff=plotdiff,title=title,cmap=cmap,cbarmax=cbarmax,
-                                         ctime=ctime)
-                figs.append(fig)
-                fignames.append(f'meshplot_{obs}_{pltvar}_{meshstats}')
-            else:
-                if obs == 'gps' and gpsonalt:
-                    lunit='km'
-                else:
-                    lunit='hPa'
-                for plev in pltplevs:
-                    k=(np.abs(levm - plev)).argmin()
-                    if k in datalevels:
-                        if normby is None:
-                            title=f'{obs} {pltvar} {meshstats} ({unit}) {float(levb[k])}-{float(levt[k])} ({lunit})'
-                        else:
-                            title=f'normalized {obs} {pltvar} {meshstats} ({unit}) {float(levb[k])}-{float(levt[k])} ({lunit})'
-                        fig = plib.plot_meshplot(glat,glon,meshs_exps,counts_exps,exps,pltvar,unit,meshstats,
-                                                 iplev=k,plotdiff=plotdiff,title=title,cmap=cmap,cbarmax=cbarmax,
-                                                 ctime=ctime)
-                        figs.append(fig)
-                        fignames.append(f'meshplot_{obs}_{pltvar}_{meshstats}_{float(levb[k])}-{float(levt[k])}{lunit}')
-  
-        """ plot QC mark bar """
-        if plotqcmark:
-            print ("plot QC count")
-            if obs == 'gps' and gpsonalt:
-                pltlevs=paltlevs
-                lunit='km'
-            else:
-                pltlevs=pplevs
-                lunit='hPa'
-            onalt=(obs == 'gps' and gpsonalt)
-            fig = plib.plot_qcmarkbar(diagall,levb,levt,obs,exps,onalt,pltlevs,
-                                      normalize=qc_count_normalize)
-            figs.append(fig)
-            fignames.append('qcmark_%s'%(obs))
-
-    if save_figure:
-        for fig,figname in zip(figs,fignames):
-            figname = figdir+'/%s' % figname
-            glib.savefigure(fig,figname,format='png')
-    else:
-        plt.show()
 
     sys.exit(0)
             

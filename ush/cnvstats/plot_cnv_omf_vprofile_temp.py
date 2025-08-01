@@ -1,4 +1,4 @@
-#!/usr/bin/env python
+#!/gpfs/f6/bil-coastal-gfdl/scratch/Chih-Chi.Hu/miniconda3/bin/python
 
 import numpy as np
 import os, sys
@@ -9,9 +9,9 @@ import datetime
 import scipy.stats as st
 
 USER = os.environ['USER']
-sys.path.append(f'/scratch2/GFDL/gfdlscr/{USER}/gsidiag/ush/cnvstats/lib')
+sys.path.append(f'/gpfs/f6/bil-coastal-gfdl/scratch/{USER}/gsidiag/ush/cnvstats/lib')
 import plot_cnvstats as plib
-sys.path.append(f'/scratch2/GFDL/gfdlscr/{USER}/gsidiag/lib')
+sys.path.append(f'/gpfs/f6/bil-coastal-gfdl/scratch/{USER}/gsidiag/lib')
 import read_ncdiag as rlib
 import general_lib as glib
 
@@ -223,51 +223,38 @@ def main():
     htop=hbot+1.0
 
     regions = ['GLB','NH','SH','TR']
-    regions = ['GLB']
 
     """ ############################### """
     """ ### start to edit form here ### """
     """ ############################### """
 
     """ ### directory setup ### """
-    rootdir = f'/scratch2/GFDL/gfdlscr/{USER}/gsidiag'
-    datahome = f'/scratch2/GFDL/gfdlscr/{USER}/scrub/cnvstats'
+    rootdir = f'/gpfs/f6/bil-coastal-gfdl/scratch/{USER}/gsidiag'
+    datahome = f'/gpfs/f6/bil-coastal-gfdl/scratch/{USER}/scrub/cnvstats'
     csvhome = f'{rootdir}/ush/cnvstats/data'
     os.makedirs(csvhome, exist_ok=True)
     fighome = f'{rootdir}/ush/cnvstats/figures/OmFvprof'
     os.makedirs(fighome, exist_ok=True)
 
-    """ ### experiment setup ### """
-    expids={'GFS_DA': 'v16p2_C192d',
-            'REPLAY': 's2022_C192_expv16rp4d',
-            'REPLAY_EDMF1': 's2022_C192_edmfdf_expv16rp4d',
-            'DA_CNTL0': 's2022_C192_v2',
-            'DA_CNTL': 's2022_C192_edmf0',
-            'DA_EDMF1': 's2022_C192_v2p5_emdfdf',
-            'DA_CNTL_DEDMFENS': 's2022_C192_v2p5_edmfens',
-            'DA_EDMF1_DEDMFENS': 's2022_C192_v2p5_edmf1ens0',
-            'DA_EDMF1_DEDMFENS_RCOV': 's2022_C192_v2p5_edmf1ens0_Rcov',
-            'HL_1.25': 's2022_C192_edmf0ens1_RcovhliasiR1p25',
-            'HL_1.5': 's2022_C192_edmf0ens1_RcovhliasiR1p5',
-            'HL_1.75': 's2022_C192_edmf0ens1_RcovhliasiR1p75',
-            'D_1.5': 's2022_C192_edmf0ens1_RcovdiasiR1p5',
-            'D_1.5_QCold': 's2022_C192_edmf0ens1_RcovdiasiR1p5_QCold',
-            'D_1.75': 's2022_C192_edmf0ens1_RcovdiasiR1p75',
-            'D_1.5_cch': 's2022_C192_edmf0ens1_RcovdiasiR1p5_cloud2',
-            'D_2.0_cch': 's2022_C192_edmf0ens1_RcovdiasiR2p0_cloud2',
-            'D_1.5_cch_QCold': 's2022_C192_edmf0ens1_RcovdiasiR1p5_cloud2_qc1',
-            'D_d1.5_cch': 's2022_C192_edmf0ens1_RcovdiasiD1p5_cloud2',
-            'D_d1.75_cch': 's2022_C192_edmf0ens1_RcovdiasiD1p75_cloud2',
-            'D_1.75_QCold': 's2022_C192_edmf0ens1_RcovdiasiR1p75_QCold',
-            'D_1.75_cris': 's2022_C192_edmf0ens1_RcovdcrisR1p75',
-            'D_1.75_cris_QCold': 's2022_C192_edmf0ens1_RcovdcrisR1p75_QCold',
-            'D_2.0_cris': 's2022_C192_edmf0ens1_RcovdcrisR2p0',
-            'D_2.0_cris_QCold': 's2022_C192_edmf0ens1_RcovdcrisR2p0_QCold',
-            'D_2.5_cris': 's2022_C192_edmf0ens1_RcovdcrisR2p5',
-            'D_2.5_cris_it2': 's2022_C192_edmf0ens1_RcovdcrisR2p5_it2'
-            }
+    """ experiment setup """
+    expids={'GFS_DA': 'v16p2_C192d', 'DA_CNTL': 's2022_C192_v2',
+            'old_ctrl': 's2022_C192_v2p5_edmf1ens0',
+            'full_ctrl':  'full_ctrl',
+            'full_CTRL':  'full_CTRL',
+            'full_CTRL_low_sym': 'full_low_varbcpred_sym_cld_tri_clwnbc',
+            'full_CTRL_noinf':   'full_CTRL_noinf',
+            'full_only_clr':     'full_only_clr_clr',
+            'full_clr_cld':      'full_clr_clr_and_cld_cld_0.05',
+            'full_clr_cld_low':  'full_clr_clr_and_cld_cld_0.05_low',
+            'full_clr_cld_sym_bc':   'full_clr_clr_and_cld_cld_0.05_varbcpred_sym_cld',
+            'full_clr_cld_sym':      'full_clr_clr_and_cld_cld_0.05_varbcpred_sym_cld_clwnbc',
+            'full_clr_cld_obs_tri':  'full_clr_clr_and_cld_cld_0.05_varbcpred_obs_cld_tri_clwnbc',
+            'full_clr_cld_model':    'full_clr_clr_and_cld_cld_0.05_varbcpred_model_cld_clwnbc',
+            'full_clr_cld_sym_tri':  'full_clr_clr_and_cld_cld_0.05_varbcpred_sym_cld_tri_clwnbc',
+            'full_clr_cld_low_sym_tri':  'full_clr_clr_and_cld_cld_0.05_low_varbcpred_sym_cld_tri_clwnbc'
+           }
 
-    """ use different name for legend
+    """ use different name for legend 
     lgdlbl={'gfsexp': 'GFS_DA',
             'replay': 'REPLAY',
             'replay_edmf1': 'REPLAY_EDMF1',
@@ -293,19 +280,28 @@ def main():
     """ rawwinsonde: UV: 220, T,Q: 120 """
     #obsplttyp={'uv': [220], 't': [120], 'q': [120]}
     """ all conventional without AMV """
-    #obsplttyp={'uv': [220,221,223,229,230,231,232,233,234,235,236,280,282,289,290], 't': 'all', 'q': 'all'}
+    obsplttyp={'uv': [220,221,223,229,230,231,232,233,234,235,236,280,282,289,290], 't': 'all', 'q': 'all'}
+
+
     """ all conventional without AMV and aircraft T """
-    obsplttyp={'uv': [220,221,223,229,230,231,232,233,234,235,236,280,282,289,290], 't': [120,132,180,182], 'q': 'all'}
+    #obsplttyp={'uv': [220,221,223,229,230,231,232,233,234,235,236,280,282,289,290], 't': [120,132,180,182], 'q': 'all'}
+    #obsplttyp={'uv': [220,221,223,229,230,231,232,233,234,235,236,280,282,289,290], 't': [120,132,180,182], 'q': [120]}
+
     """ other options """
     #obsplttyp={'uv': '<=229', 't': '<=120', 'q': '<=120'}
     #obsplttyp={'uv': 'nonaircraft', 't': 'nonaircraft', 'q': 'nonaircraft'}
+
+    # for q: only land (exclude 180)
+    #obsplttyp={'uv': [220,221,223,229,230,231,232,233,234,235,236,280,282,289,290], 't': 'all', \
+    #            'q': [120,131,132,133,134,181,182,183,187]}
 
     instrstr='_INSTR'
     obsvars=instrstr.split('-') 
     RH4q=True
 
     """ ### QC type 'all', 'preqc', 'assim' ### """
-    qctypes = ['assim']
+    qctypes =_QCTYPES
+
     if len(exps) > 1 and len(qctypes) == 1:
         qctypes=qctypes*len(exps)
 
@@ -316,26 +312,15 @@ def main():
 
     """ ### plot options ### """
     pltytop=_PYTOP
-    plotrms=False
+    plotrms=True
     plotstd=True
     plotbias=True
-    plotcount=False
+    plotcount=True
     plotcountwrms=False
     pltlegend=_PLEGEND
     pltplabel=_PANELLABE
     titlewrg=_RGINTITLE
-    #mc=['k', 'r', 'b', 'g', 'm','c','y']
-    mc=['k','k','r', 'b','r', 'b']
-    #mc=['k','k','r','b']
-    #alphas=[1.0,1.0,0.3,0.3,1.0,1.0,1.0,1.0,1.0,1.0]
-    alphas=[1.0]
-    if len(alphas) == 1:
-        alphas=7*alphas
-    linestyles=['--','-','--','--','-','-']
-    if len(linestyles) == 1:
-        linestyles=7*linestyles
-    if len(mc) < len(exps) or len(alphas) < len(exps):
-        sys.exit('color or alpha list smaller than exps')
+    mc=['k', 'r', 'b', 'g', 'm','c','y','gray']
 
     norm_by_cntl=True
     sameassimobs=_SAMEOBS
@@ -366,16 +351,28 @@ def main():
 
     """ figure option """
     save_figure=True
+    save_fig_high_res=_SAVEFIGHIRES
 
     """ ##################### """
     """ ### do not change ### """
     """ ##################### """
 
     for e, exp in enumerate(exps):
-        if e == 0:
-            estring=exp
+        if 'preqc' in qctypes:
+            if e == 0:
+                estring=f'{exp}'
+            elif e == len(exps)-1:
+                estring += f'-{exp}-allobs'
+            else:
+                estring += f'-{exp}'
+
         else:
-            estring += f'_{exp}'
+            if e == 0:
+                estring=exp
+            #elif e == len(exps)-1:
+            #    estring += f'-{exp}-only-land'
+            else:
+                estring += f'-{exp}'
 
     otype=''
     for obs in obsvars:
@@ -449,9 +446,12 @@ def main():
                     dfexp={}; nobs={}; exppdlist=[]
                     for e, eid in enumerate(exps):
                         if obs == 'amv' or obs == 'scrm':
-                             datadir='%s/%s/%s'%(datahome,'uv',expids[eid])
+                             #datadir='%s/%s/%s'%(datahome,'uv',expids[eid])
+                             datadir='%s/%s/%s'%(datahome,expids[eid],'uv')
                         else:
-                             datadir='%s/%s/%s'%(datahome,obs,expids[eid])
+                             #datadir='%s/%s/%s'%(datahome,obs,expids[eid])
+                             datadir='%s/%s/%s'%(datahome,expids[eid],obs)
+
                         if windobs:
                             ncdiag=os.path.join(datadir,'diag_conv_uv_%s.%s.nc4'%(loop,cycdate))
                         else:
@@ -485,6 +485,7 @@ def main():
                             tmpdf=tmp.loc[ (tmp['ause'] == 1) ].drop(['qcmark','ause'], axis=1)
                         elif qctypes[e] == 'preqc':
                             tmpdf=tmp.loc[ (tmp['qcmark'] < 4) ].drop(['qcmark','ause'], axis=1)
+                            #tmpdf=tmp.loc[ (tmp['qcmark'] == 0 ) ].drop(['qcmark','ause'], axis=1)
                         else:
                             tmpdf=tmp.drop(['qcmark','ause'], axis=1)
                         print ('qctype ', qctypes[e], tmpdf.shape[0])
@@ -635,7 +636,7 @@ def main():
                                      plotcount=plotcountwrms,pltytop=pltytop,
                                      colorlist=mc,plotanl=plotanl,subtitle=stitle,
                                      norm_by_cntl=norm_by_cntl,pltlegend=pltlegend,
-                                     pltplabel=pltplabel,alphalist=alphas,linestyles=linestyles)
+                                     pltplabel=pltplabel)
             if fig is not None:
                 figs.append(fig)
                 if 'gps' in obsvars and gpsonalt:
@@ -652,7 +653,7 @@ def main():
                                      plotcount=plotcountwrms,pltytop=pltytop,
                                      colorlist=mc,plotanl=plotanl,subtitle=stitle,
                                      norm_by_cntl=norm_by_cntl,pltlegend=pltlegend,
-                                     pltplabel=pltplabel,alphalist=alphas,linestyles=linestyles)
+                                     pltplabel=pltplabel)
             if fig is not None:
                 figs.append(fig)
                 if 'gps' in obsvars and gpsonalt:
@@ -666,13 +667,11 @@ def main():
 
         if plotbias:
             print ('plot OmF bias vertical profiles')
-            print ('pltlegend ', pltlegend)
             fig = plib.plot_vprofile(dfobs,obsvars,exps,region,pbot,pbotq,pbotg,hbot,
                                      lgdlbl=lgdlbl,stats='bias',gpsonalt=gpsonalt,RH=RH4q,
                                      pltytop=pltytop,colorlist=mc,plotanl=plotanl,
                                      norm_by_cntl=False,pltlegend=pltlegend,
-                                     pltplabel=pltplabel,alphalist=alphas,
-                                     linestyles=linestyles,subtitle=stitle)
+                                     pltplabel=pltplabel,subtitle=stitle)
             if fig is not None:
                 figs.append(fig)
                 if 'gps' in obsvars and gpsonalt:
@@ -692,8 +691,7 @@ def main():
                                      lgdlbl=lgdlbl,stats='counts',gpsonalt=gpsonalt,RH=RH4q,
                                      pltytop=pltytop,colorlist=mc,plotanl=plotanl,
                                      norm_by_cntl=False,pltlegend=pltlegend,
-                                     pltplabel=pltplabel,alphalist=alphas,
-                                     linestyles=linestyles,subtitle=stitle)
+                                     pltplabel=pltplabel,subtitle=stitle)
             if fig is not None:
                 figs.append(fig)
                 if 'gps' in obsvars and gpsonalt:
@@ -707,7 +705,12 @@ def main():
         print (f'save figures to {figdir}')
         for fig,figname in zip(figs,fignames):
             figname = f'{figdir}/{figname}'
-            glib.savefigure(fig,figname,format='png')
+            # CCH:
+            #glib.savefigure(fig,figname,format='png')
+            if save_fig_high_res:
+                fig.savefig(f'{figname}.png', format='png', dpi=300, bbox_inches='tight')
+            else:
+                glib.savefigure(fig,figname,format='png')
     else:
         plt.show()
 

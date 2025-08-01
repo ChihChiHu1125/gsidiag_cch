@@ -18,7 +18,8 @@ from cartopy.feature.nightshade import Nightshade
 from mpl_toolkits.axes_grid1 import make_axes_locatable
 import seaborn as sns
 
-sys.path.append('/scratch2/GFDL/gfdlscr/Mingjing.Tong/gsidiag/lib')
+USER = os.environ['USER']
+sys.path.append(f'/gpfs/f6/bil-coastal-gfdl/scratch/{USER}/gsidiag/lib')
 import general_lib as glib
 
 def _float10Power(value):

@@ -1,38 +1,41 @@
 #!/bin/bash
 
 #---------------------------------------------------------------------
-# Driver script for running ploting program on Hera.
+# Driver script for running ploting program on Gaea.
 #---------------------------------------------------------------------
 
 set -x
 
-#instrs="amsua-atms-mhs-iasi"
-#instrs="abi-ahi-seviri-avhrr"
-#instrs="iasi"
-#instrs="cris"
-instrs="amsua-atms-mhs-iasi-abi-ssmis-cris-ahi-seviri"
-#instrs="amsua-atms-mhs-ssmis-abi-ahi-seviri-avhrr"
-#expids="gfs-shield_edmf1_mpens-D_1.5_QCold-D_2.0_QCold"
-#expids="gfsexp-da_cntl-da_edmf1-da_cntl_dedmfens-da_edmf1_dedmfens"
-#expids="da_edmf1_dedmfens-da_edmf1_dedmfens_Rcov"
-#expcsvdir="da_edmf1_dedmfens_da_edmf1_dedmfens_Rcov"
-#expids="gfsexp-da_cntl2-da_edmf1-da_cntl_dedmfens-da_edmf1_dedmfens"
-expids="GFS_DA-DA_CNTL-DA_EDMF1-DA_CNTL_DEDMFENS-DA_EDMF1_DEDMFENS"
-expcsvdir="GFS_DA_DA_CNTL_DA_EDMF1_DA_CNTL_DEDMFENS_DA_EDMF1_DEDMFENS"
-SDATE=2022062000
-#EDATE=2022073118
-EDATE=2022082400
+# full cycled experiments:
+expids="full_CTRL-full_CTRL_noinf"
+#expids="full_CTRL-full_only_clr-full_clr_cld-full_clr_cld_sym_tri-full_clr_cld_low_sym_tri"
+#expids="full_CTRL-full_only_clr-full_clr_cld-full_clr_cld_sym_tri-full_clr_cld_low_sym_tri-full_CTRL_low_sym"
+
+# put experiment directory name (if using subset of experiments to plot)
+rdexpdir="None"
+
+
+SDATE=2022061500
+EDATE=2022081000
 delta=6
 readcsv=True
+save_fig_highres=False
+
 PLEGEND=True
-RGINTITLE=False
+RGINTITLE=True
+
+# if readcsv == True; plot:
+instrs="amsua-atms-mhs-iasi-abi-ssmis-cris-ahi-seviri"
+
 
 if [[ "$readcsv" == False ]]; then
-  #for instr in amsua atms mhs ssmis iasi abi cris ahi seviri avhrr; do
-  for instr in ahi; do
+  for instr in amsua atms mhs iasi abi ssmis cris ahi seviri; do
+  #for instr in amsua atms; do
+
+
      plotid=${instr}_${expids}_${SDATE}-${EDATE}-${delta}
 
-     wrkdir=/scratch2/GFDL/gfdlscr/Mingjing.Tong/gsidiag/ush/radstats/work
+     wrkdir=/gpfs/f6/bil-coastal-gfdl/scratch/Chih-Chi.Hu/gsidiag/ush/radstats/work
      if [ ! -d $wrkdir ]; then
        mkdir -p $wrkdir
      fi
@@ -40,16 +43,16 @@ if [[ "$readcsv" == False ]]; then
      if [ -s log.${plotid} ]; then
        rm -f log.${plotid} 
      fi
-
-     SY=`echo $SDATE | cut -c1-4`
-     SM=`echo $SDATE | cut -c5-6 | awk '{$0=int($0)}1'`
-     SD=`echo $SDATE | cut -c7-8 | awk '{$0=int($0)}1'`
-     SH=`echo $SDATE | cut -c9-10 | awk '{$0=int($0)}1'`
-     EY=`echo $EDATE | cut -c1-4`
-     EM=`echo $EDATE | cut -c5-6 | awk '{$0=int($0)}1'`
-     ED=`echo $EDATE | cut -c7-8 | awk '{$0=int($0)}1'` 
-     EH=`echo $EDATE | cut -c9-10 | awk '{$0=int($0)}1'`
      
+     SY="${SDATE:0:4}"
+     SM=$((10#${SDATE:4:2}))
+     SD=$((10#${SDATE:6:2}))
+     SH=$((10#${SDATE:8:2}))
+     EY="${EDATE:0:4}"
+     EM=$((10#${EDATE:4:2}))
+     ED=$((10#${EDATE:6:2}))
+     EH=$((10#${EDATE:8:2}))
+
      echo "s/_SYYYY/$SY/"         > changedate
      echo "s/_SMM/$SM/"          >> changedate
      echo "s/_SDD/$SD/"          >> changedate
@@ -62,24 +65,27 @@ if [[ "$readcsv" == False ]]; then
      echo "s/_EXPS/$expids/"     >> changedate
      echo "s/_INSTR/$instr/"     >> changedate
      echo "s/_READCSV/$readcsv/" >> changedate
+     echo "s/_RDEXPDIR/$rdexpdir/" >> changedate
      echo "s/_PLEGEND/$PLEGEND/" >> changedate
      echo "s/_RGINTITLE/$RGINTITLE/" >> changedate
+     echo "s/_SAVEFIGHIRES/$save_fig_highres/" >> changedate
      sed -f changedate ../plot_radiance_omf_stats_temp.py > plot_radiance_omf_${plotid}.py
      chmod 755 plot_radiance_omf_${plotid}.py
      
-     WALLT="02:00:00"
-     PROJECT_CODE=gfdlhires
+     WALLT="04:00:00"
+     PROJECT_CODE=bil-coastal-gfdl
      QUEUE=batch
      
      source ~/.bashrc 1> /dev/null 2>&1
-     
-     sbatch --parsable --ntasks-per-node=1 --nodes=1 -t $WALLT -A $PROJECT_CODE -q $QUEUE -J ${plotid} \
-            -o log.${plotid} -e log.${plotid} plot_radiance_omf_${plotid}.py
+     sbatch --parsable --ntasks-per-node=1 --nodes=1 -t $WALLT --account=$PROJECT_CODE --qos=normal --partition=$QUEUE --cluster=c6 -J ${plotid} \
+         -o log.${plotid} -e log.${plotid} plot_radiance_omf_${plotid}.py
+ 
   done
 else
   plotid=${instrs}_${expids}_${SDATE}-${EDATE}-${delta}
 
-  wrkdir=/scratch2/GFDL/gfdlscr/Mingjing.Tong/gsidiag/ush/radstats/work
+  wrkdir=/gpfs/f6/bil-coastal-gfdl/scratch/Chih-Chi.Hu/gsidiag/ush/radstats/work
+
   if [ ! -d $wrkdir ]; then
     mkdir -p $wrkdir
   fi
@@ -87,15 +93,15 @@ else
   if [ -s log.${plotid} ]; then
     rm -f log.${plotid}
   fi
-  
-  SY=`echo $SDATE | cut -c1-4`
-  SM=`echo $SDATE | cut -c5-6 | awk '{$0=int($0)}1'`
-  SD=`echo $SDATE | cut -c7-8 | awk '{$0=int($0)}1'`
-  SH=`echo $SDATE | cut -c9-10 | awk '{$0=int($0)}1'`
-  EY=`echo $EDATE | cut -c1-4`
-  EM=`echo $EDATE | cut -c5-6 | awk '{$0=int($0)}1'`
-  ED=`echo $EDATE | cut -c7-8 | awk '{$0=int($0)}1'`
-  EH=`echo $EDATE | cut -c9-10 | awk '{$0=int($0)}1'`
+
+  SY="${SDATE:0:4}"
+  SM=$((10#${SDATE:4:2}))
+  SD=$((10#${SDATE:6:2}))
+  SH=$((10#${SDATE:8:2}))
+  EY="${EDATE:0:4}"
+  EM=$((10#${EDATE:4:2}))
+  ED=$((10#${EDATE:6:2}))
+  EH=$((10#${EDATE:8:2}))
   
   echo "s/_SYYYY/$SY/"         > changedate
   echo "s/_SMM/$SM/"          >> changedate
@@ -109,19 +115,22 @@ else
   echo "s/_EXPS/$expids/"     >> changedate
   echo "s/_INSTR/$instrs/"    >> changedate
   echo "s/_READCSV/$readcsv/" >> changedate
-  echo "s/_RDEXPDIR/$expcsvdir/"  >> changedate
+  echo "s/_RDEXPDIR/$rdexpdir/" >> changedate
   echo "s/_PLEGEND/$PLEGEND/" >> changedate
   echo "s/_RGINTITLE/$RGINTITLE/" >> changedate
+  echo "s/_SAVEFIGHIRES/$save_fig_highres/" >> changedate
+
   sed -f changedate ../plot_radiance_omf_stats_temp.py > plot_radiance_omf_${plotid}.py
+
   chmod 755 plot_radiance_omf_${plotid}.py
   
   WALLT="02:00:00"
-  PROJECT_CODE=gfdlhires
+  PROJECT_CODE=bil-coastal-gfdl
   QUEUE=batch
   
   source ~/.bashrc 1> /dev/null 2>&1
 
-  sbatch --parsable --ntasks-per-node=1 --nodes=1 -t $WALLT -A $PROJECT_CODE -q $QUEUE -J ${plotid} \
+  sbatch --parsable --ntasks-per-node=1 --nodes=1 -t $WALLT --account=$PROJECT_CODE --qos=normal --partition=$QUEUE --cluster=c6 -J ${plotid} \
          -o log.${plotid} -e log.${plotid} plot_radiance_omf_${plotid}.py
 fi     
 

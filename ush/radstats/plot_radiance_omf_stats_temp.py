@@ -1,4 +1,4 @@
-#!/usr/bin/env python
+#!/gpfs/f6/bil-coastal-gfdl/scratch/Chih-Chi.Hu/miniconda3/bin/python
 
 import numpy as np
 import os, sys
@@ -6,10 +6,14 @@ from glob import glob
 import pandas as pd
 import datetime
 import scipy.stats as st
+
+#import matplotlib
+#matplotlib.use('Agg')
+
 from matplotlib import pyplot as plt
 import matplotlib.gridspec as gridspec
 
-sys.path.append('/scratch2/GFDL/gfdlscr/Mingjing.Tong/gsidiag/lib')
+sys.path.append('/gpfs/f6/bil-coastal-gfdl/scratch/Chih-Chi.Hu/gsidiag/lib')
 import read_ncdiag as rlib
 import general_lib as glib
 
@@ -51,6 +55,20 @@ def compute_stdnorm_meanbias(dfin,chmap):
     expbias = pd.DataFrame(vars).set_index(['region','channel'])
     pdlist.append(expbias)
 
+    """ mean bias (without VarBC correction) """
+    bnbclist=[]
+    for exp in exps:
+        bnbclist.append(f'biasnbc_{exp}')
+    tmp = dfin[bnbclist].groupby(level=['region','channel']).mean()
+    vars={}
+    vars['region'] = np.array(tmp.index.get_level_values('region').values)
+    vars['channel'] = np.array([chmap[i] for i in chidx])
+    for exp in exps:
+        vars[f'biasnbc_{exp}'] = np.array([x for x in tmp[f'biasnbc_{exp}'].values])
+    expbiasnbc = pd.DataFrame(vars).set_index(['region','channel'])
+    pdlist.append(expbiasnbc)
+
+
     """ normalized std """
     cntldf = dfin[[f'std_{exps[0]}']].rename(columns={f'std_{exps[0]}': 'std'})
     cyclist = cntldf.index.get_level_values('cycle').unique().values.tolist()
@@ -74,6 +92,32 @@ def compute_stdnorm_meanbias(dfin,chmap):
             vars[f'meanstd_{exp}'] = 100. * np.array([x for x in tmp[f'{exp}'].values])
             mean_exp = pd.DataFrame(vars).set_index(['region','channel'])
         pdlist.append(mean_exp)
+
+
+    """ normalized std (without VarBC correction)"""
+    cntldf = dfin[[f'stdnbc_{exps[0]}']].rename(columns={f'stdnbc_{exps[0]}': 'std'})
+    cyclist = cntldf.index.get_level_values('cycle').unique().values.tolist()
+    ncyc = len(cyclist)
+    for exp in exps[1:]:
+        expdf = dfin[[f'stdnbc_{exp}']].rename(columns={f'stdnbc_{exp}': 'std'})
+        normdf = expdf.div(cntldf,axis=1,level=['cycle','region','channel'])
+        vars={}
+        if ncyc >= 12:
+            tmp = normdf.groupby(level=['region','channel']).apply(mean_confidence_interval).reset_index(name=exp)
+            vars['region'] = tmp['region'].values
+            vars['channel'] = np.array([chmap[i] for i in tmp['channel'].values])
+            stats = tmp[f'{exp}'].values
+            vars[f'meanstdnbc_{exp}'] = 100. * np.array([x[0] for x in stats])
+            vars[f'cinbc_{exp}'] = 100. * np.array([x[1] for x in stats])
+            mean_exp = pd.DataFrame(vars).set_index(['region','channel'])
+        else:
+            tmp = normdf.groupby(level=['region','channel']).mean().rename(columns={'std': f'{exp}'})
+            vars['region'] = np.array(tmp.index.get_level_values('region').values)
+            vars['channel'] = np.array([chmap[i] for i in chidx])
+            vars[f'meanstdnbc_{exp}'] = 100. * np.array([x for x in tmp[f'{exp}'].values])
+            mean_exp = pd.DataFrame(vars).set_index(['region','channel'])
+        pdlist.append(mean_exp)
+
 
     dfout = pd.concat(pdlist, axis=1)
 
@@ -115,10 +159,10 @@ def plot_omf_bias(dfin,region,instrlist):
         df = dfin.loc[instr][biascols].rename(columns=biasnmmap)
         ax = plt.subplot(gs[i])
         if i != 0:
-            df.plot(ax=ax,kind='barh',width=0.9,color=lc,alpha=alpha[0],
+            df.plot(ax=ax,kind='barh',width=0.9,color=lc,alpha=alpha,
                     edgecolor='k',linewidth=0.0,legend=False)
         else:
-            df.plot(ax=ax,kind='barh',width=0.9,color=lc,alpha=alpha[0],
+            df.plot(ax=ax,kind='barh',width=0.9,color=lc,alpha=alpha,
                     edgecolor='k',linewidth=0.0)
         yindex=df.index.values.tolist()
         if instr == 'airs' or instr == 'cris' or instr == 'iasi':
@@ -207,7 +251,7 @@ def plot_obs_count(dfin,instrlist):
 
         for region in list(dfrg.columns.values):
             count = dfrg[region].values
-            ax.plot(count, a, linewidth=2.0, alpha=alpha[0], label=region)
+            ax.plot(count, a, linewidth=2.0, alpha=alpha, label=region)
             """
             if region == 'GLB' and (instr == 'airs' or instr == 'iasi' or instr == 'cris'):
                 ax2 = ax.twinx()
@@ -257,13 +301,14 @@ def plot_omf_std_normalized(dfin,regions,instrlist,pltlegend=True,rgidintitle=Tr
     else:
         rgtitle=''
     fontsize=10
+    lstyles=['-','--','-.',':']
     lw=1.0
     nax = len(instruments)
     if nax == 1:
         fig = plt.figure(figsize=(4,3))
         fontsize=8
         rgtitle=''
-        #lw=1.0
+        lw=1.0
         gs = gridspec.GridSpec(1,1)
         plt.subplots_adjust(bottom=0.15, left=0.15)
     elif nax <= 3:
@@ -290,14 +335,10 @@ def plot_omf_std_normalized(dfin,regions,instrlist,pltlegend=True,rgidintitle=Tr
         if instr in dfinstrlist:
             tinstrs.append(instr)
 
-    figlegend = (pltlegend and (nax == 5 or nax == 8))
-    print ('figlegend ', nax, figlegend)
     for i, instr in enumerate(tinstrs):
-        print (instr)
         ax = plt.subplot(gs[i])
         lines=[]
         for j, rg in enumerate(regions):
-            print (rg)
             df = dfnew.xs((instr,rg),level=("instrument","region"))
             if j == 0:
                 yindex=df.index.values.tolist()
@@ -309,7 +350,6 @@ def plot_omf_std_normalized(dfin,regions,instrlist,pltlegend=True,rgidintitle=Tr
                         y2index.append(f'{ch}, {wn}')
                     yindex = y2index
             for e, exp in enumerate(exps[1:]):
-                print (exp)
                 e1=e+1
                 if f'ci_{exp}' in df.columns:
                     if instr == 'iasi':
@@ -338,22 +378,16 @@ def plot_omf_std_normalized(dfin,regions,instrlist,pltlegend=True,rgidintitle=Tr
                 if len(regions) > 1:
                     tlbl=f'{exp}_{rg}'
                 else:
-                    if lgdlbl is not None:
-                        tlbl=lgdlbl[exp]
-                    else:
-                        tlbl=exp
-                if figlegend and i != 0:
-                    tlbl=None
+                    tlbl=exp
                 if ci is None:
-                    ax.plot(stdnorm, ya, marker='o', label=tlbl, color=mc[e1], mfc=mc[e1], mec=mc[e1],
-                            linewidth=lw-j*0.5,alpha=alpha[e1],ls=linestyle[e1])
+                    linex = ax.plot(stdnorm, ya, marker='o', label=tlbl, color=mc[e1], mfc=mc[e1], mec=mc[e1],
+                                    linewidth=lw-j*0.5,alpha=alpha)
                 else:
-                    ax.plot(stdnorm, ya, label=tlbl, color=mc[e1], linewidth=lw-j*0.5,
-                            alpha=alpha[e1],ls=linestyle[e1])
-                    ax.errorbar(stdnorm, ya, xerr=ci, color=mc[e1], linewidth=lw-j*0.5,
-                                elinewidth=lw-j*0.5,alpha=alpha[e1],ls=linestyle[e1])
+                    linex = ax.errorbar(stdnorm, ya, xerr=ci, label=tlbl, color=mc[e1], linewidth=lw-j*0.5,
+                                        elinewidth=lw-j*0.5)
+                lines.append(linex)
     
-        if not figlegend and i == 0:
+        if pltlegend and nax != 5 and nax != 8 and i == 0:
             ax.legend(frameon=False,fontsize='small',numpoints=1,
                       handletextpad=1.0,borderpad=0.0)
 
@@ -384,11 +418,14 @@ def plot_omf_std_normalized(dfin,regions,instrlist,pltlegend=True,rgidintitle=Tr
 
     plt.subplots_adjust(hspace=0.25)
 
+    # CCH
+    plt.tight_layout()
+
     if pltlegend:
         if nax == 5:
-            fig.legend(loc='center', bbox_to_anchor=(0.85, 0.3), frameon=False)
+            fig.legend(handles=lines, loc='center', bbox_to_anchor=(0.85, 0.3), frameon=False)
         elif nax == 8:
-            fig.legend(loc='center', bbox_to_anchor=(0.78, 0.25), frameon=False)
+            fig.legend(handles=lines, loc='center', bbox_to_anchor=(0.78, 0.25), frameon=False)
 
     return fig
             
@@ -401,73 +438,53 @@ def main():
         that are not detected by qc mark """
       
     global instruments, exps, mc, alpha, regions, sfctypes, wvnummap
-    global pannellabel, lgdlbl, linestyle
+    global pannellabel
 
     statvars = {'lat': 'Latitude', 'lon': 'Longitude', 'time': 'Obs_Time', 
                 'channel': 'Channel_Index','scana': 'Scan_Position',
                 'qcmark': 'QC_Flag',
                 'fwater': 'Water_Fraction', 'fland': 'Land_Fraction',
                 'omf': 'Obs_Minus_Forecast_adjusted',
+                'omfnbc': 'Obs_Minus_Forecast_unadjusted',
                 'errinv': 'Inverse_Observation_Error'}
 
     mergeon = ['lat','lon','time','channel','scana','fwater','fland']
     idxlist = ['sensor','lat','lon','time','channel','scana']
-    mc = ['k', 'r', 'b', 'g', 'm','c','y']
-    mc = ['k', 'r', 'b', 'r', 'b']
-    alpha = [1.0,0.5,0.5,1.0,1.0]
-    alpha = [1.0]
-    if len(alpha) == 1:
-        alpha = 7*alpha
-    linestyle = [ '--','--','--','-','-']
-    if len(linestyle) == 1:
-        linestyle = 7 * linestyle 
+    mc = ['k', 'r', 'b', 'g', 'm','c','y', 'gray']
+    alpha = 0.8
 
     """ directories setup """
-    datahome = '/scratch2/GFDL/gfdlscr/Mingjing.Tong/scrub/radstats'
-    csvhome='/scratch2/GFDL/gfdlscr/Mingjing.Tong/gsidiag/ush/radstats/data'
+    rootdir='/gpfs/f6/bil-coastal-gfdl/scratch/Chih-Chi.Hu'
+    datahome = f'{rootdir}/scrub/radstats'
+    csvhome  = f'{rootdir}/gsidiag/ush/radstats/data/omfstats'
     os.makedirs(csvhome, exist_ok=True)
-    fighome = '/scratch2/GFDL/gfdlscr/Mingjing.Tong/gsidiag/ush/radstats/figures/OmFstats'
+    fighome  = f'{rootdir}/gsidiag/ush/radstats/figures/OmFstats'
     os.makedirs(fighome, exist_ok=True)
 
     """ experiment setup """
-    expids={'GFS_DA': 'v16p2_C192d', 'DA_CNTL0': 's2022_C192_v2',
-            'DA_CNTL': 's2022_C192_edmf0',
-            'DA_EDMF1': 's2022_C192_v2p5_emdfdf',
-            'DA_CNTL_DEDMFENS': 's2022_C192_v2p5_edmfens',
-            'DA_EDMF1_DEDMFENS': 's2022_C192_v2p5_edmf1ens0',
-            'DA_EDMF1_DEDMFENS_RCOV': 's2022_C192_v2p5_edmf1ens0_Rcov',
-            'HL_1.25': 's2022_C192_edmf0ens1_RcovhliasiR1p25',
-            'HL_1.5': 's2022_C192_edmf0ens1_RcovhliasiR1p5',
-            'HL_1.75': 's2022_C192_edmf0ens1_RcovhliasiR1p75',
-            'D_1.5': 's2022_C192_edmf0ens1_RcovdiasiR1p5',
-            'D_1.5_QCold': 's2022_C192_edmf0ens1_RcovdiasiR1p5_QCold',
-            'D_1.75': 's2022_C192_edmf0ens1_RcovdiasiR1p75',
-            'D_1.5_cch': 's2022_C192_edmf0ens1_RcovdiasiR1p5_cloud2',
-            'D_2.0_cch': 's2022_C192_edmf0ens1_RcovdiasiR2p0_cloud2',
-            'D_1.5_cch_QCold': 's2022_C192_edmf0ens1_RcovdiasiR1p5_cloud2_qc1',
-            'D_d1.5_cch': 's2022_C192_edmf0ens1_RcovdiasiD1p5_cloud2',
-            'D_d1.75_cch': 's2022_C192_edmf0ens1_RcovdiasiD1p75_cloud2',
-            'D_1.75_QCold': 's2022_C192_edmf0ens1_RcovdiasiR1p75_QCold',
-            'D_2.0_QCold': 's2022_C192_edmf0ens1_RcovdcrisR2p0_QCold',
+    expids={'GFS_DA': 'v16p2_C192d', 'DA_CNTL': 's2022_C192_v2',
+            'old_ctrl': 's2022_C192_v2p5_edmf1ens0',
+            'full_ctrl':  'full_ctrl',
+            'full_CTRL':  'full_CTRL',
+            'full_CTRL_low_sym': 'full_low_varbcpred_sym_cld_tri_clwnbc',
+            'full_CTRL_noinf':   'full_CTRL_noinf',
+            'full_only_clr':     'full_only_clr_clr',
+            'full_clr_cld':      'full_clr_clr_and_cld_cld_0.05',
+            'full_clr_cld_low':  'full_clr_clr_and_cld_cld_0.05_low',
+            'full_clr_cld_sym_bc':   'full_clr_clr_and_cld_cld_0.05_varbcpred_sym_cld',
+            'full_clr_cld_sym':      'full_clr_clr_and_cld_cld_0.05_varbcpred_sym_cld_clwnbc',
+            'full_clr_cld_obs_tri':  'full_clr_clr_and_cld_cld_0.05_varbcpred_obs_cld_tri_clwnbc',
+            'full_clr_cld_model':    'full_clr_clr_and_cld_cld_0.05_varbcpred_model_cld_clwnbc',
+            'full_clr_cld_sym_tri':  'full_clr_clr_and_cld_cld_0.05_varbcpred_sym_cld_tri_clwnbc',
+            'full_clr_cld_low_sym_tri':  'full_clr_clr_and_cld_cld_0.05_low_varbcpred_sym_cld_tri_clwnbc'
            }
-
-    lgdlbl={'gfsexp': 'GFS_DA',
-            'da_cntl': 'DA_CNTL',
-            'da_edmf1': 'DA_EDMF1',
-            'da_cntl_dedmfens': 'DA_CNTL_DEDMFENS',
-            'da_edmf1_dedmfens': 'DA_EDMF1_DEDMFENS',
-            'da_edmf1_dedmfens_Rcov': 'DA_EDMF1_DEDMFENS_RCOV'}
-    lgdlbl=None
 
     expstr='_EXPS'
     exps=expstr.split('-')
     sdate=datetime.datetime(_SYYYY,_SMM,_SDD,_SHH)
     edate=datetime.datetime(_EYYYY,_EMM,_EDD,_EHH)
     delta = datetime.timedelta(hours=_DELTAT)
-    allowmissingcycle = True
-    if len(exps) > len(alpha) or len(exps) > len(linestyle) or len(exps) > len(mc):
-        raise SystemExit('check alpha and linestyle and mc')
-
+    allowmissingcycle = False
 
     """ observation setup """
     instrstr='_INSTR'
@@ -480,36 +497,40 @@ def main():
 
     """ read data setup """
     readcsv=_READCSV
+    # use existing directory, plot subset of experiments
     rdexpdir="_RDEXPDIR"
     savecsv=True
 
     """ plot setup """
-    plotbias=False
-    plotcount=False
+    plotbias=True
+    plotcount=True
 
     """ figure setup """
     pltlegend=_PLEGEND
     rgidintitle=_RGINTITLE
     save_figure=True
+    save_fig_high_res=_SAVEFIGHIRES
 
     """ setup ends """
 
     if not os.path.isdir(datahome):
         sys.exit("datahome directory not exist")
 
-    stdnamemap={}; biasnamemap={}; countnamemap={}
+    stdnamemap={}; stdnbcnamemap={}; biasnamemap={}; biasnbcnamemap={}; countnamemap={}
     for e, exp in enumerate(exps): 
         stdnamemap[f'omf_{exp}'] = f'std_{exp}'
+        stdnbcnamemap[f'omfnbc_{exp}'] = f'stdnbc_{exp}'
         biasnamemap[f'omf_{exp}'] = f'bias_{exp}'
+        biasnbcnamemap[f'omfnbc_{exp}'] = f'biasnbc_{exp}'
         countnamemap[f'omf_{exp}'] = f'count_{exp}'
         if e == 0:
             estring=exp
         else:
-            estring += f'_{exp}' 
+            estring += f'-{exp}' 
 
     figdir=f'{fighome}/{estring}'
     csvdir=f'{csvhome}/{estring}'
-    if rdexpdir is not None:
+    if rdexpdir != "None":
         rdcsvdir=f'{csvhome}/{rdexpdir}' 
     else:
         rdcsvdir=csvdir
@@ -555,7 +576,9 @@ def main():
                 # first find common sensors
                 fname={}; dfexp={}
                 for e, exp in enumerate(exps):
-                    datadir='%s/%s/%s'%(datahome,instr,expids[exp])
+                    #datadir='%s/%s/%s'%(datahome,instr,expids[exp])
+                    datadir='%s/%s/%s'%(datahome,expids[exp],instr)
+
                     if not os.path.isdir(datadir):
                         sys.exit(f'{datadir} not exist')
     
@@ -596,7 +619,9 @@ def main():
                     """ find commonly assimilated channels """
                     ch_use = {}
                     for e, exp in enumerate(exps):
-                        datadir='%s/%s/%s'%(datahome,instr,expids[exp])
+                        #datadir='%s/%s/%s'%(datahome,instr,expids[exp])
+                        datadir='%s/%s/%s'%(datahome,expids[exp],instr)
+
                         ncdiag = os.path.join(datadir,fname)
                         print ('ncdiag: ', ncdiag)
                         use_flag=rlib.read_ncdiag_obs(ncdiag,'use_flag')
@@ -624,7 +649,9 @@ def main():
                         if skipsensor:
                             print (exp, f'skip {sensor}')
                             continue
-                        datadir='%s/%s/%s'%(datahome,instr,expids[exp]) 
+                        #datadir='%s/%s/%s'%(datahome,instr,expids[exp]) 
+                        datadir='%s/%s/%s'%(datahome,expids[exp],instr)
+
                         ncdiag = os.path.join(datadir,fname) 
                         print ('ncdiag: ', ncdiag)
  
@@ -647,7 +674,7 @@ def main():
                         # subset assimilated observation
                         tmp = tmpdf.loc[ (tmpdf['qcmark'] == 0.) & tmpdf['errinv'] > 0. ].reset_index(drop=True)
 
-                        sublist=mergeon+['omf']
+                        sublist=mergeon+['omf','omfnbc']
                         tmp = tmp[sublist]
                         print ('assimilated obs ', tmp.shape[0])
                         tmpglb = tmp.set_index(mergeon)
@@ -680,11 +707,29 @@ def main():
                         dftmp = dfsen.reset_index(drop=True)
                     tmp = dftmp.drop(['fwater','fland'],axis=1)
                     tmp.set_index(idxlist,inplace=True)
-                    """ now the columns are omf of each experiment """ 
-                    dfstd = tmp.groupby(['channel']).std().rename(columns=stdnamemap)
-                    dfbias = tmp.groupby(['channel']).mean().rename(columns=biasnamemap)
-                    dfcount = tmp.groupby(['channel']).count().rename(columns=countnamemap)
-                    dfstats = pd.concat([dfstd,dfbias,dfcount], axis=1)
+
+                    """ now the columns are omf & omnbc of each experiment """
+                    #dfstd = tmp.groupby(['channel']).std().rename(columns=stdnamemap)
+                    dfstd_tmp = tmp.groupby(['channel']).std()
+                    dfstd = dfstd_tmp[dfstd_tmp.columns[dfstd_tmp.columns.str.startswith('omf_')]]
+                    dfstd = dfstd.rename(columns=stdnamemap)
+                    dfstdnbc = dfstd_tmp[dfstd_tmp.columns[dfstd_tmp.columns.str.startswith('omfnbc_')]]
+                    dfstdnbc = dfstdnbc.rename(columns=stdnbcnamemap)
+
+                    #dfbias = tmp.groupby(['channel']).mean().rename(columns=biasnamemap)
+                    dfbias_tmp = tmp.groupby(['channel']).mean()
+                    dfbias = dfbias_tmp[dfbias_tmp.columns[dfbias_tmp.columns.str.startswith('omf_')]]
+                    dfbias = dfbias.rename(columns=biasnamemap)
+                    dfbiasnbc = dfbias_tmp[dfbias_tmp.columns[dfbias_tmp.columns.str.startswith('omfnbc_')]]
+                    dfbiasnbc = dfbiasnbc.rename(columns=biasnbcnamemap)
+
+                    #dfcount = tmp.groupby(['channel']).count().rename(columns=countnamemap)
+                    dfcount_tmp = tmp.groupby(['channel']).count()
+                    dfcount = dfcount_tmp[dfcount_tmp.columns[dfcount_tmp.columns.str.startswith('omf_')]]
+                    dfcount = dfcount.rename(columns=countnamemap)
+
+                    dfstats = pd.concat([dfstd,dfstdnbc,dfbias,dfbiasnbc,dfcount], axis=1)
+
                     rglist.append(region)
                     rgpdlist.append(dfstats)
 
@@ -697,10 +742,28 @@ def main():
                         print ('surface type not avaiable')
                     tmp = dftmp.drop(['fwater','fland'],axis=1)
                     tmp.set_index(idxlist,inplace=True)
-                    dfstd = tmp.groupby(['channel']).std().rename(columns=stdnamemap)
-                    dfbias = tmp.groupby(['channel']).mean().rename(columns=biasnamemap)
-                    dfcount = tmp.groupby(['channel']).count().rename(columns=countnamemap)
-                    dfstats = pd.concat([dfstd,dfbias,dfcount], axis=1)
+
+                    #dfstd = tmp.groupby(['channel']).std().rename(columns=stdnamemap)
+                    dfstd_tmp = tmp.groupby(['channel']).std()
+                    dfstd = dfstd_tmp[dfstd_tmp.columns[dfstd_tmp.columns.str.startswith('omf_')]]
+                    dfstd = dfstd.rename(columns=stdnamemap)
+                    dfstdnbc = dfstd_tmp[dfstd_tmp.columns[dfstd_tmp.columns.str.startswith('omfnbc_')]]
+                    dfstdnbc = dfstdnbc.rename(columns=stdnbcnamemap)
+
+                    #dfbias = tmp.groupby(['channel']).mean().rename(columns=biasnamemap)
+                    dfbias_tmp = tmp.groupby(['channel']).mean()
+                    dfbias = dfbias_tmp[dfbias_tmp.columns[dfbias_tmp.columns.str.startswith('omf_')]]
+                    dfbias = dfbias.rename(columns=biasnamemap)
+                    dfbiasnbc = dfbias_tmp[dfbias_tmp.columns[dfbias_tmp.columns.str.startswith('omfnbc_')]]
+                    dfbiasnbc = dfbiasnbc.rename(columns=biasnbcnamemap)
+
+                    #dfcount = tmp.groupby(['channel']).count().rename(columns=countnamemap)
+                    dfcount_tmp = tmp.groupby(['channel']).count()
+                    dfcount = dfcount_tmp[dfcount_tmp.columns[dfcount_tmp.columns.str.startswith('omf_')]]
+                    dfcount = dfcount.rename(columns=countnamemap)
+
+                    dfstats = pd.concat([dfstd,dfstdnbc,dfbias,dfbiasnbc,dfcount], axis=1)
+
                     rglist.append(stype)
                     rgpdlist.append(dfstats)
 
@@ -776,7 +839,14 @@ def main():
     if save_figure:
         for fig,figname in zip(figs,fignames):
             figname = f'{figdir}/{figname}{suffix}'
-            glib.savefigure(fig,figname,format='png')
+            # CCH:
+            #glib.savefigure(fig,figname,format='png')
+
+            if save_fig_high_res:
+                fig.savefig(f'{figname}.png', format='png', dpi=300, bbox_inches='tight')
+            else:
+                glib.savefigure(fig,figname,format='png')
+
     else:
         plt.show()
 

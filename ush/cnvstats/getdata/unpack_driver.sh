@@ -26,13 +26,19 @@ workdir=${diagdir}/work
 
 ndate=/gpfs/f6/bil-coastal-gfdl/scratch/Chih-Chi.Hu/bin/ndate
 
-sdate=2024070106
-edate=2024071300
+sdate=2022061000
+edate=2022081000
 delcyc=6
-#instrs="uv t q gps"
-instrs="uv"
-gesanl=anl
-exps="CTRL_hydro"
+instrs="uv t q gps"
+#instrs="uv"
+
+#gesanl=anl
+gesanl=ges
+
+#exps="CTRL_hydro"
+#exps="full_CTRL"
+exps="full_CTRL_noinf"
+
 unpack_parallel="YES"
 
 [ ! -d ${workdir} ] && mkdir -p ${workdir}

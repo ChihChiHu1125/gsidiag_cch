@@ -1,53 +1,64 @@
 #!/bin/bash
 
 #---------------------------------------------------------------------
-# Driver script for running ploting program on Hera.
+# Driver script for running ploting program on Gaea.
 #---------------------------------------------------------------------
 
 set -x
 
-expcsvdir="gfsexp_da_cntl_da_edmf1_da_cntl_dedmfens_da_edmf1_dedmfens_replay"
-#expids="gfs-cntl_replay4d-shield_cntl-shield_cntl_dpens-edmf1_replay4d-shield_edmf1-shield_edmf1_dpens"
-#expids="gfsexp-da_cntl-da_edmf1-da_cntl_dedmfens-da_edmf1_dedmfens-replay"
-#expids="da_edmf1_dedmfens-da_edmf1_dedmfens_Rcov"
-#expids="gfsexp-replay-replay_edmf1"
-expids="gfsexp-da_cntl2-da_edmf1-da_cntl_dedmfens-da_edmf1_dedmfens-replay"
-SDATE=2022062000
-EDATE=2022073118
-#EDATE=2022082318
+
+# comparison of inflation:
+expids="full_CTRL-full_CTRL_noinf"
+
+# put experiment directory name (if using subset of experiments to plot)
+rdexpdir="None"
+
+SDATE=2022061500
+EDATE=2022081000
 delta=6
-instrs="uv-t-q-gps-amv"
-READCSV=False
+
+READCSV=True
+save_fig_highres=False
 SAMEOBS=True
+qctypes=[\'assim\']
+#qctypes=[\'preqc\']
+#qctypes=[\'preqc\',\'all\'] # not sure if it's available to have two different QC kinds
+
 PYTOP=None
-RGINTITLE=False
+RGINTITLE=True
 PLEGEND=True
 PANELLABEL=True
 
+# if READCSV = True, plot the following:
+instrs="uv-t-q-gps-amv"
+
+
 if [[ "$READCSV" == False ]]; then
-  echo "compute stats fro individual observations"
+  echo "compute stats for individual observations"
   for instr in uv t q gps amv; do
+  #for instr in t ; do
     plotid=${instr}_${expids}_${SDATE}-${EDATE}-${delta}
     PLEGEND=False
-    
-    wrkdir=/scratch2/GFDL/gfdlscr/Mingjing.Tong/gsidiag/ush/cnvstats/work
+
+    wrkdir=/gpfs/f6/bil-coastal-gfdl/scratch/Chih-Chi.Hu/gsidiag/ush/cnvstats/work  
     if [ ! -d $wrkdir ]; then
       mkdir -p $wrkdir
     fi
     cd $wrkdir
+
     if [ -s log.${plotid} ]; then
       rm -f log.${plotid} 
     fi
     
-    SY=`echo $SDATE | cut -c1-4`
-    SM=`echo $SDATE | cut -c5-6 | awk '{$0=int($0)}1'`
-    SD=`echo $SDATE | cut -c7-8 | awk '{$0=int($0)}1'`
-    SH=`echo $SDATE | cut -c9-10 | awk '{$0=int($0)}1'`
-    EY=`echo $EDATE | cut -c1-4`
-    EM=`echo $EDATE | cut -c5-6 | awk '{$0=int($0)}1'`
-    ED=`echo $EDATE | cut -c7-8 | awk '{$0=int($0)}1'` 
-    EH=`echo $EDATE | cut -c9-10 | awk '{$0=int($0)}1'`
-    
+    SY="${SDATE:0:4}"
+    SM=$((10#${SDATE:4:2}))
+    SD=$((10#${SDATE:6:2}))
+    SH=$((10#${SDATE:8:2}))
+    EY="${EDATE:0:4}"
+    EM=$((10#${EDATE:4:2}))
+    ED=$((10#${EDATE:6:2}))
+    EH=$((10#${EDATE:8:2}))   
+ 
     echo "s/_SYYYY/$SY/"         > changedate
     echo "s/_SMM/$SM/"          >> changedate
     echo "s/_SDD/$SD/"          >> changedate
@@ -60,22 +71,25 @@ if [[ "$READCSV" == False ]]; then
     echo "s/_EXPS/$expids/"     >> changedate
     echo "s/_INSTR/$instr/"     >> changedate
     echo "s/_READCSV/$READCSV/" >> changedate
-    echo "s/_RDEXPDIR/None/"    >> changedate
+    echo "s/_RDEXPDIR/$rdexpdir/"  >> changedate
     echo "s/_SAMEOBS/$SAMEOBS/" >> changedate
+    echo "s/_QCTYPES/$qctypes/" >> changedate
     echo "s/_PYTOP/$PYTOP/"     >> changedate
     echo "s/_PLEGEND/$PLEGEND/" >> changedate
     echo "s/_PANELLABE/$PANELLABEL/" >> changedate
     echo "s/_RGINTITLE/$RGINTITLE/"  >> changedate
+    echo "s/_SAVEFIGHIRES/$save_fig_highres/" >> changedate
+
     sed -f changedate ../plot_cnv_omf_vprofile_temp.py > plot_cnv_omf_${plotid}.py
     chmod 755 plot_cnv_omf_${plotid}.py
     
     WALLT="02:00:00"
-    PROJECT_CODE=gfdlhires
+    PROJECT_CODE=bil-coastal-gfdl
     QUEUE=batch
     
     source ~/.bashrc 1> /dev/null 2>&1
-    
-    sbatch --parsable --ntasks-per-node=1 --nodes=1 -t $WALLT -A $PROJECT_CODE -q $QUEUE -J ${plotid} \
+
+    sbatch --parsable --ntasks-per-node=1 --nodes=1 -t $WALLT --account=$PROJECT_CODE --qos=normal --partition=$QUEUE --cluster=c6 -J ${plotid} \
            -o log.${plotid} -e log.${plotid} plot_cnv_omf_${plotid}.py
     
   done
@@ -83,7 +97,7 @@ else
     echo "plot all variable in one figure"
     plotid=${instrs}_${expids}_${SDATE}-${EDATE}-${delta}
 
-    wrkdir=/scratch2/GFDL/gfdlscr/Mingjing.Tong/gsidiag/ush/cnvstats/work
+    wrkdir=/gpfs/f6/bil-coastal-gfdl/scratch/Chih-Chi.Hu/gsidiag/ush/cnvstats/work
     if [ ! -d $wrkdir ]; then
       mkdir -p $wrkdir
     fi
@@ -92,14 +106,14 @@ else
       rm -f log.${plotid}
     fi
 
-    SY=`echo $SDATE | cut -c1-4`
-    SM=`echo $SDATE | cut -c5-6 | awk '{$0=int($0)}1'`
-    SD=`echo $SDATE | cut -c7-8 | awk '{$0=int($0)}1'`
-    SH=`echo $SDATE | cut -c9-10 | awk '{$0=int($0)}1'`
-    EY=`echo $EDATE | cut -c1-4`
-    EM=`echo $EDATE | cut -c5-6 | awk '{$0=int($0)}1'`
-    ED=`echo $EDATE | cut -c7-8 | awk '{$0=int($0)}1'`
-    EH=`echo $EDATE | cut -c9-10 | awk '{$0=int($0)}1'`
+    SY="${SDATE:0:4}"
+    SM=$((10#${SDATE:4:2}))
+    SD=$((10#${SDATE:6:2}))
+    SH=$((10#${SDATE:8:2}))
+    EY="${EDATE:0:4}"
+    EM=$((10#${EDATE:4:2}))
+    ED=$((10#${EDATE:6:2}))
+    EH=$((10#${EDATE:8:2}))
 
     echo "s/_SYYYY/$SY/"             > changedate
     echo "s/_SMM/$SM/"              >> changedate
@@ -113,23 +127,26 @@ else
     echo "s/_EXPS/$expids/"         >> changedate
     echo "s/_INSTR/$instrs/"        >> changedate
     echo "s/_READCSV/$READCSV/"     >> changedate
-    echo "s/_RDEXPDIR/$expcsvdir/"  >> changedate
+    echo "s/_RDEXPDIR/$rdexpdir/"   >> changedate
     echo "s/_SAMEOBS/$SAMEOBS/"     >> changedate
+    echo "s/_QCTYPES/$qctypes/" >> changedate
     echo "s/_PYTOP/$PYTOP/"         >> changedate
     echo "s/_PLEGEND/$PLEGEND/"     >> changedate
     echo "s/_PANELLABE/$PANELLABEL/" >> changedate
     echo "s/_RGINTITLE/$RGINTITLE/"  >> changedate
+    echo "s/_SAVEFIGHIRES/$save_fig_highres/" >> changedate
+
     sed -f changedate ../plot_cnv_omf_vprofile_temp.py > plot_cnv_omf_${plotid}.py
     chmod 755 plot_cnv_omf_${plotid}.py
 
     WALLT="02:00:00"
-    PROJECT_CODE=gfdlhires
+    PROJECT_CODE=bil-coastal-gfdl
     QUEUE=batch
     chmod 755 plot_cnv_omf_${plotid}.py
 
     source ~/.bashrc 1> /dev/null 2>&1
 
-    sbatch --parsable --ntasks-per-node=1 --nodes=1 -t $WALLT -A $PROJECT_CODE -q $QUEUE -J ${plotid} \
+    sbatch --parsable --ntasks-per-node=1 --nodes=1 -t $WALLT --account=$PROJECT_CODE --qos=normal --partition=$QUEUE --cluster=c6 -J ${plotid} \
            -o log.${plotid} -e log.${plotid} plot_cnv_omf_${plotid}.py
 fi
     
