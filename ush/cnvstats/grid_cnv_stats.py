@@ -181,7 +181,7 @@ def main():
     #      'clr_and_cld_0.05_obs', 'clr_and_cld_0.05_model']
 
     #exps=['full_CTRL','full_CTRL_noinf', 'full_ctrl','full_only_clr', 'full_clr_cld']
-    exps=['full_CTRL']
+    exps=['full_CTRL','full_CTRL_noinf']
     #exps=['full_CTRL_noinf']
     #exps=['full_only_clr','full_clr_cld']
     #exps=['full_sym_tri_clwnbc']
@@ -197,6 +197,7 @@ def main():
     """ ### observation type ### """
     #obsvars=['gps']
     obsvars=['q']
+    #obsvars=['t']
     #obsvars=['t','q','gps']
     #obsvars=['t','q']
 
@@ -208,9 +209,10 @@ def main():
     #            'q': [120,131,132,133,134,181,182,183,187]}
 
 
-
     obstypeb=-99
     obstypeu=-99
+
+    meshsize=2.0
 
     """ ### plot options ### """
     gpsonalt=False
@@ -304,7 +306,7 @@ def main():
     meshplot=True
     if meshplot:
         meshstats='mean'
-        meshsize=2.0
+        #meshsize=2.0
         normby = None
         plotdiff=False
         """ for surface or single level variable pltlevs=None"""
@@ -679,7 +681,7 @@ def main():
             sdate_str=sdate.strftime("%Y%m%d%H")
             edate_str=edate.strftime("%Y%m%d%H")
 
-            with open(f'{output_dir}/{obs}_{eid}_{sdate_str}_{edate_str}.pkl', 'wb') as f:
+            with open(f'{output_dir}/{obs}_{eid}_{sdate_str}_{edate_str}_meshsize_{meshsize}.pkl', 'wb') as f:
             #with open(f'{output_dir}/{obs}_{eid}_{sdate_str}_{edate_str}_only_land.pkl', 'wb') as f:
                 pickle.dump(save_info, f)
 

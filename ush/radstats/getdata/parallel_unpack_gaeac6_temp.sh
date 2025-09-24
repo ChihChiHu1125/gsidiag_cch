@@ -5,6 +5,9 @@ bdate=_SDATE
 edate=_EDATE
 #cycle interval
 delcyc=_DELCYC
+#skip missing cycle
+skipcyc=_SKIPCYC
+
 #instrument name, as it would appear in the title of a diag file
 # uv, t, q, gps
 instr=_INSTR
@@ -63,7 +66,7 @@ rm -rf ${wrkdir}/*
 nt=0
 one=1
 while [[ $cdate -le $edate ]] ; do
-   if [[ ! -f $diagdir/radstat.gdas.$cdate ]] ; then
+   if [[ ! -f $diagdir/radstat.gdas.$cdate && ! "$skipcyc" =~ "$cdate" ]] ; then
      echo missing $diagdir/radstat.gdas.$cdate
      exit 1
    fi

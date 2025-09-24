@@ -7,18 +7,22 @@
 set -x
 
 # full cycled experiments:
-expids="full_CTRL-full_CTRL_noinf"
+#expids="full_CTRL-full_CTRL_noinf"
 #expids="full_CTRL-full_only_clr-full_clr_cld-full_clr_cld_sym_tri-full_clr_cld_low_sym_tri"
 #expids="full_CTRL-full_only_clr-full_clr_cld-full_clr_cld_sym_tri-full_clr_cld_low_sym_tri-full_CTRL_low_sym"
+
+# MJ's experiments:
+expids="v2-v2_hydro"
+
 
 # put experiment directory name (if using subset of experiments to plot)
 rdexpdir="None"
 
 
-SDATE=2022061500
-EDATE=2022081000
+SDATE=2024070500
+EDATE=2024073018
 delta=6
-readcsv=True
+readcsv=False
 save_fig_highres=False
 
 PLEGEND=True

@@ -6,12 +6,13 @@
 
 set -x
 
-instrs="amsua"
-expids="full_CTRL"
-#expids="full_CTRL_noinf"
+#instrs="amsua"
+instrs="atms"
+#expids="full_CTRL"
+expids="full_CTRL_noinf"
 
-SDATE=2022062000
-EDATE=2022063000
+SDATE=2022061500
+EDATE=2022081000
 
 delta=6
 

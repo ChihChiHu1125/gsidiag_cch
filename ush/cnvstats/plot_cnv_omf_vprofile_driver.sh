@@ -8,16 +8,19 @@ set -x
 
 
 # comparison of inflation:
-expids="full_CTRL-full_CTRL_noinf"
+#expids="full_CTRL-full_CTRL_noinf"
+
+# MJ's experiments:
+expids="v2-v2_hydro"
 
 # put experiment directory name (if using subset of experiments to plot)
 rdexpdir="None"
 
-SDATE=2022061500
-EDATE=2022081000
+SDATE=2024071300
+EDATE=2024073018
 delta=6
 
-READCSV=True
+READCSV=False
 save_fig_highres=False
 SAMEOBS=True
 qctypes=[\'assim\']

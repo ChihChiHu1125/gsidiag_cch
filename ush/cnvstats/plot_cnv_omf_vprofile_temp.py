@@ -238,6 +238,9 @@ def main():
 
     """ experiment setup """
     expids={'GFS_DA': 'v16p2_C192d', 'DA_CNTL': 's2022_C192_v2',
+            'v2':       'shield2022v2_cycled_C192c',
+            'v2_hydro': 'shield2022v2fullhydro_cycled_C192b',
+            'v3_hydro': 'shield2022v3_cycled_C192',
             'old_ctrl': 's2022_C192_v2p5_edmf1ens0',
             'full_ctrl':  'full_ctrl',
             'full_CTRL':  'full_CTRL',
